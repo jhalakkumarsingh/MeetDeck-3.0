@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.meetdeck.controller
 
 import android.Manifest
@@ -51,6 +49,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -95,6 +94,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,6 +136,10 @@ private val MeetBlueDark = Color(0xFF062E6F)
 private val MeetAmber = Color(0xFFFDD663)
 private val MeetAmberDark = Color(0xFF3E2E00)
 private val MeetGreen = Color(0xFF81C995)
+
+private const val MOD_CTRL = 0x01
+private const val MOD_SHIFT = 0x02
+private const val MOD_ALT = 0x04
 
 data class PairedHostItem(
     val name: String,
@@ -334,10 +338,6 @@ class MainActivity : AppCompatActivity() {
 
 // --- Main Composable UI ---
 
-private const val MOD_CTRL = 0x01
-private const val MOD_SHIFT = 0x02
-private const val MOD_ALT = 0x04
-
 @Composable
 private fun MeetDeckApp(
     statusMessage: String,
@@ -359,7 +359,6 @@ private fun MeetDeckApp(
     val view = LocalView.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    // Local visual indicators for Google Meet toggle states
     var micMuted by remember { mutableStateOf(false) }
     var camOff by remember { mutableStateOf(false) }
     var handRaised by remember { mutableStateOf(false) }
@@ -369,7 +368,7 @@ private fun MeetDeckApp(
     var showConnectionSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
 
-    // Live typing state: leading space sentinel allows unlimited Backspace
+    // Leading space sentinel lets Backspace fire even when visibly empty
     var liveInput by remember { mutableStateOf(TextFieldValue(" ", TextRange(1))) }
 
     fun haptic() {
@@ -438,7 +437,6 @@ private fun MeetDeckApp(
             .imePadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        // --- Top Bar ---
         TopBar(
             connectedHostName = connectedHostName,
             isConnected = isConnected,
@@ -456,7 +454,6 @@ private fun MeetDeckApp(
         Spacer(modifier = Modifier.height(10.dp))
 
         if (isLandscape) {
-            // --- Landscape Mode (Classroom Controller Split) ---
             Row(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -522,7 +519,7 @@ private fun MeetDeckApp(
                     LiveTypingBar(
                         value = liveInput,
                         isConnected = isConnected,
-                        onValueChange = ::handleLiveInputChange,
+                        onValueChange = { handleLiveInputChange(it) },
                         onBackspace = { requireConnectionOrRun { onSendBackspace() } },
                         onEnter = {
                             requireConnectionOrRun {
@@ -545,7 +542,6 @@ private fun MeetDeckApp(
                 )
             }
         } else {
-            // --- Portrait Mode (One-Handed Google Meet Layout) ---
             TouchpadPanel(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -574,7 +570,7 @@ private fun MeetDeckApp(
             LiveTypingBar(
                 value = liveInput,
                 isConnected = isConnected,
-                onValueChange = ::handleLiveInputChange,
+                onValueChange = { handleLiveInputChange(it) },
                 onBackspace = { requireConnectionOrRun { onSendBackspace() } },
                 onEnter = {
                     requireConnectionOrRun {
@@ -630,7 +626,6 @@ private fun MeetDeckApp(
         }
     }
 
-    // --- Connection & Paired Devices Sheet ---
     if (showConnectionSheet) {
         ConnectionSheet(
             statusMessage = statusMessage,
@@ -658,7 +653,6 @@ private fun MeetDeckApp(
         )
     }
 
-    // --- Extra Meet & Classroom Macros Sheet ---
     if (showMoreSheet) {
         MoreActionsSheet(
             onDismiss = { showMoreSheet = false },
@@ -682,21 +676,18 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "MeetDeck",
-                color = MeetTextPrimary,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.2).sp
-            )
-        }
+        Text(
+            text = "MeetDeck",
+            color = MeetTextPrimary,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp
+        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Connection Status Pill
             Surface(
                 onClick = onOpenConnection,
                 shape = CircleShape,
@@ -761,6 +752,11 @@ private fun TouchpadPanel(
     onRightClick: () -> Unit,
     onScroll: (Int) -> Unit
 ) {
+    val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnLeftClick by rememberUpdatedState(onLeftClick)
+    val currentOnRightClick by rememberUpdatedState(onRightClick)
+    val currentOnScroll by rememberUpdatedState(onScroll)
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
@@ -768,7 +764,6 @@ private fun TouchpadPanel(
         border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.65f))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Main trackpad area + slim right-edge scroll strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -811,7 +806,7 @@ private fun TouchpadPanel(
                                             if (sx != 0 || sy != 0) {
                                                 accX -= sx
                                                 accY -= sy
-                                                onMove(sx, sy)
+                                                currentOnMove(sx, sy)
                                             }
                                             pressed[0].consume()
                                         }
@@ -823,7 +818,7 @@ private fun TouchpadPanel(
                                         val steps = (scrollAcc / 26f).toInt()
                                         if (steps != 0) {
                                             scrollAcc -= steps * 26f
-                                            onScroll(-steps)
+                                            currentOnScroll(-steps)
                                         }
                                         pressed.forEach { it.consume() }
                                     }
@@ -831,7 +826,7 @@ private fun TouchpadPanel(
 
                                 val elapsed = System.currentTimeMillis() - downTime
                                 if (totalMove < 14f && elapsed < 250L) {
-                                    if (maxPointers >= 2) onRightClick() else onLeftClick()
+                                    if (maxPointers >= 2) currentOnRightClick() else currentOnLeftClick()
                                 }
                             }
                         },
@@ -874,7 +869,7 @@ private fun TouchpadPanel(
                                         val steps = (scrollAcc / 22f).toInt()
                                         if (steps != 0) {
                                             scrollAcc -= steps * 22f
-                                            onScroll(-steps)
+                                            currentOnScroll(-steps)
                                         }
                                         active.consume()
                                     }
@@ -902,7 +897,6 @@ private fun TouchpadPanel(
 
             HorizontalDivider(color = MeetBorder.copy(alpha = 0.5f), thickness = 1.dp)
 
-            // Integrated Left / Right Click paddles
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1068,9 +1062,12 @@ private fun LiveTypingBar(
                         fontSize = 14.sp
                     ),
                     keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Default
+                        keyboardType = KeyboardType.VisiblePassword,
+                        imeAction = ImeAction.Send
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSend = { onEnter() },
+                        onDone = { onEnter() }
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1320,6 +1317,7 @@ private fun MeetCircleControl(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConnectionSheet(
     statusMessage: String,
@@ -1355,7 +1353,7 @@ private fun ConnectionSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Bluetooth Connection",
                         fontSize = 18.sp,
@@ -1506,6 +1504,7 @@ private fun ConnectionSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoreActionsSheet(
     onDismiss: () -> Unit,
@@ -1861,7 +1860,7 @@ class MeetDeckHidManager(
         runCatching { hidDevice?.disconnect(host) }
     }
 
-    // Staggered modifier sequence fixes 3-key Windows shortcuts like Ctrl+Alt+H and Ctrl+Alt+C
+    // Staggered modifier timing matches a real USB keyboard for Ctrl+Alt+H and Ctrl+Alt+C
     fun enqueueShortcut(modifier: Int, hidCode: Int) {
         val steps = mutableListOf<HidStep>()
         val hasCtrl = (modifier and MOD_CTRL) != 0
@@ -1870,15 +1869,15 @@ class MeetDeckHidManager(
 
         if (multiModifier) {
             if (hasCtrl) {
-                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 20L)
+                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 22L)
             }
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 25L)
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 75L)
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 20L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 28L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 80L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 22L)
             if (hasCtrl && hasAlt) {
-                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 15L)
+                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 18L)
             }
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 20L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 25L)
         } else if (modifier != 0) {
             steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 16L)
             steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 45L)
