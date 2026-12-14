@@ -52,30 +52,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Backspace
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.BluetoothConnected
-import androidx.compose.material.icons.rounded.BluetoothSearching
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.KeyboardReturn
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Slideshow
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
@@ -140,6 +117,87 @@ private val MeetGreen = Color(0xFF81C995)
 private const val MOD_CTRL = 0x01
 private const val MOD_SHIFT = 0x02
 private const val MOD_ALT = 0x04
+
+// --- Embedded Crisp 24x24 Material Vector Icons (Zero external icon library dependency) ---
+private object MeetIcons {
+    private fun vec(name: String, pathData: String): ImageVector {
+        val nodes = PathParser().parsePathString(pathData).toNodes()
+        return ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).addPath(
+            pathData = nodes,
+            fill = SolidColor(Color.White)
+        ).build()
+    }
+
+    val Mic by lazy {
+        vec("Mic", "M12,14c1.66,0 3,-1.34 3,-3V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11H5c0,3.41 2.72,6.23 6,6.72V21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z")
+    }
+    val MicOff by lazy {
+        vec("MicOff", "M19,11h-1.7c0,0.74 -0.16,1.43 -0.43,2.05l1.23,1.23c0.56,-0.98 0.9,-2.09 0.9,-3.28zM14.98,11.17c0,-0.06 0.02,-0.11 0.02,-0.17V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v0.18l5.98,5.99zM4.27,3L3,4.27l6.01,6.01V11c0,1.66 1.33,3 2.99,3 0.22,0 0.44,-0.03 0.65,-0.08l1.66,1.66c-0.71,0.33 -1.5,0.52 -2.31,0.52 -2.76,0 -5.3,-2.1 -5.3,-5.1H5c0,3.41 2.72,6.23 6,6.72V21h2v-3.28c0.91,-0.13 1.77,-0.45 2.54,-0.9L19.73,21 21,19.73 4.27,3z")
+    }
+    val Videocam by lazy {
+        vec("Videocam", "M17,10.5V7c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4z")
+    }
+    val VideocamOff by lazy {
+        vec("VideocamOff", "M21,6.5l-4,4V7c0,-0.55 -0.45,-1 -1,-1H9.82L21,17.18V6.5zM3.27,2L2,3.27 4.73,6H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.21,0 0.39,-0.08 0.54,-0.18L19.73,21 21,19.73 3.27,2z")
+    }
+    val Hand by lazy {
+        vec("Hand", "M23,5.5V20c0,2.2 -1.8,4 -4,4h-7.3c-1.08,0 -2.1,-0.43 -2.85,-1.19L1,14.83s1.26,-1.23 1.3,-1.25c0.22,-0.19 0.49,-0.29 0.79,-0.29 0.22,0 0.42,0.06 0.6,0.16 0.04,0.01 4.31,2.46 4.31,2.46V4c0,-0.83 0.67,-1.5 1.5,-1.5S11,3.17 11,4v7h1V1.5c0,-0.83 0.67,-1.5 1.5,-1.5S15,0.67 15,1.5V11h1V2.5c0,-0.83 0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5V11h1V5.5c0,-0.83 0.67,-1.5 1.5,-1.5s1.5,0.67 1.5,1.5z")
+    }
+    val Chat by lazy {
+        vec("Chat", "M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zm0,14H6l-2,2V4h16v12z")
+    }
+    val Captions by lazy {
+        vec("Captions", "M19,4H5c-1.11,0 -2,0.9 -2,2v12c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zm-8,7H9.5v-0.5h-2v3h2V13H11v1c0,0.55 -0.45,1 -1,1H7c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1v1zm7,0h-1.5v-0.5h-2v3h2V13H18v1c0,0.55 -0.45,1 -1,1h-3c-0.55,0 -1,-0.45 -1,-1v-4c0,-0.55 0.45,-1 1,-1h3c0.55,0 1,0.45 1,1v1z")
+    }
+    val MoreVert by lazy {
+        vec("MoreVert", "M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zm0,2c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zm0,6c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z")
+    }
+    val Bluetooth by lazy {
+        vec("Bluetooth", "M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41V22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59V5.83zm1.88,10.46L13,18.17v-3.76l1.88,1.88z")
+    }
+    val Refresh by lazy {
+        vec("Refresh", "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z")
+    }
+    val Keyboard by lazy {
+        vec("Keyboard", "M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zm-9,3h2v2h-2V8zm0,3h2v2h-2v-2zM8,8h2v2H8V8zm0,3h2v2H8v-2zm-1,2H5v-2h2v2zm0,-3H5V8h2v2zm9,7H8v-2h8v2zm0,-4h-2v-2h2v2zm0,-3h-2V8h2v2zm3,3h-2v-2h2v2zm0,-3h-2V8h2v2z")
+    }
+    val Backspace by lazy {
+        vec("Backspace", "M22,3H7c-0.69,0 -1.23,0.35 -1.59,0.88L0,12l5.41,8.11c0.36,0.53 0.9,0.89 1.59,0.89h15c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zm-3,12.59L17.59,17 14,13.41 10.41,17 9,15.59 12.59,12 9,8.41 10.41,7 14,10.59 17.59,7 19,8.41 15.41,12 19,15.59z")
+    }
+    val Enter by lazy {
+        vec("Enter", "M19,7v4H5.83l3.58,-3.59L8,6l-6,6 6,6 1.41,-1.41L5.83,13H21V7z")
+    }
+    val ArrowLeft by lazy {
+        vec("ArrowLeft", "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z")
+    }
+    val ArrowRight by lazy {
+        vec("ArrowRight", "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z")
+    }
+    val ArrowUp by lazy {
+        vec("ArrowUp", "M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z")
+    }
+    val ArrowDown by lazy {
+        vec("ArrowDown", "M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8 8,-8z")
+    }
+    val People by lazy {
+        vec("People", "M16,11c1.66,0 2.99,-1.34 2.99,-3S17.66,5 16,5c-1.66,0 -3,1.34 -3,3s1.34,3 3,3zm-8,0c1.66,0 2.99,-1.34 2.99,-3S9.66,5 8,5C6.34,5 5,6.34 5,8s1.34,3 3,3zm0,2c-2.33,0 -7,1.17 -7,3.5V19h14v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5zm8,0c-0.29,0 -0.62,0.02 -0.97,0.05 1.16,0.84 1.97,1.97 1.97,3.45V19h6v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z")
+    }
+    val Slideshow by lazy {
+        vec("Slideshow", "M10,8v8l5,-4 -5,-4zm9,-5H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zm0,16H5V5h14v14z")
+    }
+    val SwapHoriz by lazy {
+        vec("SwapHoriz", "M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z")
+    }
+    val Help by lazy {
+        vec("Help", "M11,18h2v-2h-2v2zm1,-16C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zm0,18c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zm0,-14c-2.21,0 -4,1.79 -4,4h2c0,-1.1 0.9,-2 2,-2s2,0.9 2,2c0,2 -3,1.75 -3,5h2c0,-2.25 3,-2.5 3,-5 0,-2.21 -1.79,-4 -4,-4z")
+    }
+}
 
 data class PairedHostItem(
     val name: String,
@@ -368,7 +426,7 @@ private fun MeetDeckApp(
     var showConnectionSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
 
-    // Leading space sentinel lets Backspace fire even when visibly empty
+    // Leading space sentinel allows Backspace to work even when visibly empty
     var liveInput by remember { mutableStateOf(TextFieldValue(" ", TextRange(1))) }
 
     fun haptic() {
@@ -717,7 +775,7 @@ private fun TopBar(
                         overflow = TextOverflow.Ellipsis
                     )
                     Icon(
-                        imageVector = if (isConnected) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
+                        imageVector = MeetIcons.Bluetooth,
                         contentDescription = "Bluetooth",
                         tint = if (isConnected) MeetGreen else MeetTextSecondary,
                         modifier = Modifier.size(16.dp)
@@ -733,7 +791,7 @@ private fun TopBar(
                     .background(MeetSurfaceElevated)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MoreVert,
+                    imageVector = MeetIcons.MoreVert,
                     contentDescription = "More controls",
                     tint = MeetTextPrimary,
                     modifier = Modifier.size(19.dp)
@@ -811,8 +869,8 @@ private fun TouchpadPanel(
                                             pressed[0].consume()
                                         }
                                     } else if (pressed.size >= 2) {
-                                        val avgDy = pressed.map { it.positionChange().y }.average().toFloat()
-                                        val avgDx = pressed.map { it.positionChange().x }.average().toFloat()
+                                        val avgDy = (pressed.sumOf { it.positionChange().y.toDouble() } / pressed.size).toFloat()
+                                        val avgDx = (pressed.sumOf { it.positionChange().x.toDouble() } / pressed.size).toFloat()
                                         totalMove += hypot(avgDx, avgDy)
                                         scrollAcc += avgDy
                                         val steps = (scrollAcc / 26f).toInt()
@@ -960,10 +1018,10 @@ private fun QuickKeysStrip(
     ) {
         KeyChip(label = "Esc", onClick = onEsc)
         KeyChip(label = "Tab", onClick = onTab)
-        KeyIconChip(icon = Icons.Rounded.ArrowBack, desc = "Left", onClick = onLeft)
-        KeyIconChip(icon = Icons.Rounded.ArrowUpward, desc = "Up", onClick = onUp)
-        KeyIconChip(icon = Icons.Rounded.ArrowDownward, desc = "Down", onClick = onDown)
-        KeyIconChip(icon = Icons.Rounded.ArrowForward, desc = "Right", onClick = onRight)
+        KeyIconChip(icon = MeetIcons.ArrowLeft, desc = "Left", onClick = onLeft)
+        KeyIconChip(icon = MeetIcons.ArrowUp, desc = "Up", onClick = onUp)
+        KeyIconChip(icon = MeetIcons.ArrowDown, desc = "Down", onClick = onDown)
+        KeyIconChip(icon = MeetIcons.ArrowRight, desc = "Right", onClick = onRight)
         KeyChip(label = "Enter", onClick = onEnter)
     }
 }
@@ -1030,7 +1088,7 @@ private fun LiveTypingBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Rounded.Keyboard,
+                imageVector = MeetIcons.Keyboard,
                 contentDescription = "Live keyboard",
                 tint = if (isConnected) MeetBlue else MeetTextSecondary,
                 modifier = Modifier.size(19.dp)
@@ -1078,7 +1136,7 @@ private fun LiveTypingBar(
                 modifier = Modifier.size(34.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Backspace,
+                    imageVector = MeetIcons.Backspace,
                     contentDescription = "Backspace",
                     tint = MeetTextSecondary,
                     modifier = Modifier.size(18.dp)
@@ -1089,7 +1147,7 @@ private fun LiveTypingBar(
                 modifier = Modifier.size(34.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.KeyboardReturn,
+                    imageVector = MeetIcons.Enter,
                     contentDescription = "Enter",
                     tint = MeetBlue,
                     modifier = Modifier.size(18.dp)
@@ -1127,7 +1185,7 @@ private fun MeetBottomDock(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MeetCircleControl(
-                icon = if (micMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                icon = if (micMuted) MeetIcons.MicOff else MeetIcons.Mic,
                 label = "Mic",
                 active = micMuted,
                 activeContainer = MeetRed,
@@ -1135,7 +1193,7 @@ private fun MeetBottomDock(
                 onClick = onMic
             )
             MeetCircleControl(
-                icon = if (camOff) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam,
+                icon = if (camOff) MeetIcons.VideocamOff else MeetIcons.Videocam,
                 label = "Cam",
                 active = camOff,
                 activeContainer = MeetRed,
@@ -1143,7 +1201,7 @@ private fun MeetBottomDock(
                 onClick = onCam
             )
             MeetCircleControl(
-                icon = Icons.Rounded.PanTool,
+                icon = MeetIcons.Hand,
                 label = "Hand",
                 active = handRaised,
                 activeContainer = MeetAmber,
@@ -1151,7 +1209,7 @@ private fun MeetBottomDock(
                 onClick = onHand
             )
             MeetCircleControl(
-                icon = Icons.Rounded.ChatBubbleOutline,
+                icon = MeetIcons.Chat,
                 label = "Chat",
                 active = chatOpen,
                 activeContainer = MeetBlue,
@@ -1159,7 +1217,7 @@ private fun MeetBottomDock(
                 onClick = onChat
             )
             MeetCircleControl(
-                icon = Icons.Rounded.ClosedCaption,
+                icon = MeetIcons.Captions,
                 label = "CC",
                 active = captionsOn,
                 activeContainer = MeetBlue,
@@ -1167,7 +1225,7 @@ private fun MeetBottomDock(
                 onClick = onCaptions
             )
             MeetCircleControl(
-                icon = Icons.Rounded.MoreVert,
+                icon = MeetIcons.MoreVert,
                 label = "More",
                 active = false,
                 activeContainer = MeetPill,
@@ -1207,7 +1265,7 @@ private fun LandscapeMeetGrid(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 MeetCircleControl(
-                    icon = if (micMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                    icon = if (micMuted) MeetIcons.MicOff else MeetIcons.Mic,
                     label = "Mic",
                     active = micMuted,
                     activeContainer = MeetRed,
@@ -1216,7 +1274,7 @@ private fun LandscapeMeetGrid(
                     onClick = onMic
                 )
                 MeetCircleControl(
-                    icon = if (camOff) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam,
+                    icon = if (camOff) MeetIcons.VideocamOff else MeetIcons.Videocam,
                     label = "Cam",
                     active = camOff,
                     activeContainer = MeetRed,
@@ -1225,7 +1283,7 @@ private fun LandscapeMeetGrid(
                     onClick = onCam
                 )
                 MeetCircleControl(
-                    icon = Icons.Rounded.PanTool,
+                    icon = MeetIcons.Hand,
                     label = "Hand",
                     active = handRaised,
                     activeContainer = MeetAmber,
@@ -1239,7 +1297,7 @@ private fun LandscapeMeetGrid(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 MeetCircleControl(
-                    icon = Icons.Rounded.ChatBubbleOutline,
+                    icon = MeetIcons.Chat,
                     label = "Chat",
                     active = chatOpen,
                     activeContainer = MeetBlue,
@@ -1248,7 +1306,7 @@ private fun LandscapeMeetGrid(
                     onClick = onChat
                 )
                 MeetCircleControl(
-                    icon = Icons.Rounded.ClosedCaption,
+                    icon = MeetIcons.Captions,
                     label = "CC",
                     active = captionsOn,
                     activeContainer = MeetBlue,
@@ -1257,7 +1315,7 @@ private fun LandscapeMeetGrid(
                     onClick = onCaptions
                 )
                 MeetCircleControl(
-                    icon = Icons.Rounded.MoreVert,
+                    icon = MeetIcons.MoreVert,
                     label = "More",
                     active = false,
                     activeContainer = MeetPill,
@@ -1368,7 +1426,7 @@ private fun ConnectionSheet(
                 }
                 IconButton(onClick = onRefresh) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = MeetIcons.Refresh,
                         contentDescription = "Refresh",
                         tint = MeetBlue
                     )
@@ -1389,7 +1447,7 @@ private fun ConnectionSheet(
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.BluetoothSearching,
+                        imageVector = MeetIcons.Bluetooth,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1536,18 +1594,18 @@ private fun MoreActionsSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MacroTile(
-                    icon = Icons.Rounded.People,
+                    icon = MeetIcons.People,
                     title = "People",
                     subtitle = "Ctrl+Alt+P",
                     modifier = Modifier.weight(1f),
                     onClick = { onAction(MOD_CTRL or MOD_ALT, 0x13) }
                 )
                 MacroTile(
-                    icon = Icons.Rounded.HelpOutline,
+                    icon = MeetIcons.Help,
                     title = "Meet Keys",
-                    subtitle = "Ctrl+/",
+                    subtitle = "Shift+?",
                     modifier = Modifier.weight(1f),
-                    onClick = { onAction(MOD_CTRL, 0x38) }
+                    onClick = { onAction(MOD_SHIFT, 0x38) }
                 )
             }
 
@@ -1556,14 +1614,14 @@ private fun MoreActionsSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MacroTile(
-                    icon = Icons.Rounded.ArrowBack,
+                    icon = MeetIcons.ArrowLeft,
                     title = "Prev Slide",
                     subtitle = "Left Arrow",
                     modifier = Modifier.weight(1f),
                     onClick = { onAction(0, 0x50) }
                 )
                 MacroTile(
-                    icon = Icons.Rounded.ArrowForward,
+                    icon = MeetIcons.ArrowRight,
                     title = "Next Slide",
                     subtitle = "Right Arrow",
                     modifier = Modifier.weight(1f),
@@ -1576,14 +1634,14 @@ private fun MoreActionsSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MacroTile(
-                    icon = Icons.Rounded.Slideshow,
+                    icon = MeetIcons.Slideshow,
                     title = "Present",
-                    subtitle = "F5",
+                    subtitle = "Ctrl+Alt+T",
                     modifier = Modifier.weight(1f),
-                    onClick = { onAction(0, 0x3E) }
+                    onClick = { onAction(MOD_CTRL or MOD_ALT, 0x17) }
                 )
                 MacroTile(
-                    icon = Icons.Rounded.SwapHoriz,
+                    icon = MeetIcons.SwapHoriz,
                     title = "Switch Tab",
                     subtitle = "Ctrl+Tab",
                     modifier = Modifier.weight(1f),
@@ -1865,17 +1923,17 @@ class MeetDeckHidManager(
         val steps = mutableListOf<HidStep>()
         val hasCtrl = (modifier and MOD_CTRL) != 0
         val hasAlt = (modifier and MOD_ALT) != 0
-        val multiModifier = Integer.bitCount(modifier) >= 2
+        val multiModifier = modifier.countOneBits() >= 2
 
         if (multiModifier) {
             if (hasCtrl) {
-                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 22L)
+                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 25L)
             }
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 28L)
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 80L)
-            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 22L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 30L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 90L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 25L)
             if (hasCtrl && hasAlt) {
-                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 18L)
+                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 20L)
             }
             steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 25L)
         } else if (modifier != 0) {
