@@ -27,7 +27,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachPointer
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -774,7 +774,7 @@ private fun TouchpadPanel(
                         .weight(1f)
                         .fillMaxHeight()
                         .pointerInput(Unit) {
-                            awaitEachPointer {
+                            awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 val downTime = System.currentTimeMillis()
                                 var maxPointers = 1
@@ -857,7 +857,7 @@ private fun TouchpadPanel(
                         .fillMaxHeight()
                         .background(MeetSurfaceElevated.copy(alpha = 0.55f))
                         .pointerInput(Unit) {
-                            awaitEachPointer {
+                            awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 var scrollAcc = 0f
                                 while (true) {
