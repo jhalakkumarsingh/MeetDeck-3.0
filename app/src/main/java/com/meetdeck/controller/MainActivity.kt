@@ -18,8 +18,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,17 +30,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executor
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var hostText: TextView
     private lateinit var pairedDevicesContainer: LinearLayout
-    private lateinit var testKeyButton: Button
-    private lateinit var testMouseButton: Button
+    private lateinit var controlsContainer: LinearLayout
+    private lateinit var textInput: EditText
     private lateinit var logText: TextView
 
-    private lateinit var hidManager: UniversalHidManager
+    private lateinit var hidManager: MeetDeckHidManager
     private val logLines = ArrayDeque<String>()
     private var pendingBluetoothAction: (() -> Unit)? = null
 
@@ -48,13 +53,11 @@ class MainActivity : AppCompatActivity() {
             appendLog("Bluetooth permissions granted.")
             val action = pendingBluetoothAction
             pendingBluetoothAction = null
-            if (action != null) {
-                ensureBluetoothEnabledAndRun(action)
-            }
+            if (action != null) ensureBluetoothEnabledAndRun(action)
         } else {
             pendingBluetoothAction = null
             statusText.text = "Status: Nearby Devices permission denied"
-            appendLog("Permission denied. Enable Nearby Devices in App Info.")
+            appendLog("Enable Nearby Devices permission in App Info.")
         }
     }
 
@@ -62,14 +65,12 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            appendLog("Bluetooth enabled.")
             val action = pendingBluetoothAction
             pendingBluetoothAction = null
             action?.invoke()
         } else {
             pendingBluetoothAction = null
             statusText.text = "Status: Bluetooth required"
-            appendLog("Bluetooth enable request declined.")
         }
     }
 
@@ -77,9 +78,7 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != Activity.RESULT_CANCELED) {
-            appendLog("Phone is now discoverable for ${result.resultCode}s.")
-        } else {
-            appendLog("Discoverable request canceled.")
+            appendLog("Discoverable for ${result.resultCode}s. Pair from Windows now.")
         }
     }
 
@@ -87,11 +86,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         buildUi()
 
-        hidManager = UniversalHidManager(this) { status, connectedDeviceName, canSendInput, logEntry ->
+        hidManager = MeetDeckHidManager(this) { status, connectedDeviceName, isConnected, logEntry ->
             statusText.text = "Status: $status"
             hostText.text = "Connected PC: ${connectedDeviceName ?: "None"}"
-            testKeyButton.isEnabled = canSendInput
-            testMouseButton.isEnabled = canSendInput
+            hostText.setTextColor(
+                if (isConnected) Color.parseColor("#69F0AE") else Color.parseColor("#90CAF9")
+            )
+            setControlsEnabled(isConnected)
             appendLog(logEntry)
             refreshPairedDevicesList()
         }
@@ -102,6 +103,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::hidManager.isInitialized) {
+            hidManager.syncConnectedHost()
+            refreshPairedDevicesList()
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
     private fun buildUi() {
         val scrollRoot = ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#121212"))
@@ -109,11 +119,11 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(24))
+            setPadding(dp(16), dp(20), dp(16), dp(24))
         }
 
         val title = TextView(this).apply {
-            text = "MeetDeck — Universal HID Test"
+            text = "MeetDeck Controller"
             setTextColor(Color.WHITE)
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
@@ -121,91 +131,184 @@ class MainActivity : AppCompatActivity() {
         root.addView(title)
 
         statusText = TextView(this).apply {
-            text = "Status: Initializing..."
+            text = "Status: Starting..."
             setTextColor(Color.parseColor("#E0E0E0"))
             setBackgroundColor(Color.parseColor("#1E1E1E"))
-            textSize = 14f
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            textSize = 13f
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        root.addView(statusText, marginParams(12))
+        root.addView(statusText, marginParams(10))
 
         hostText = TextView(this).apply {
             text = "Connected PC: None"
             setTextColor(Color.parseColor("#90CAF9"))
             setBackgroundColor(Color.parseColor("#1E1E1E"))
             textSize = 14f
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-        root.addView(hostText, marginParams(8))
-
-        val registerButton = Button(this).apply {
-            text = "1. Register Keyboard + Mouse HID"
-            isAllCaps = false
-            setOnClickListener {
-                ensureBluetoothAndRun { hidManager.registerComboHid() }
-            }
-        }
-        root.addView(registerButton, marginParams(14))
-
-        val discoverableButton = Button(this).apply {
-            text = "2. Make Phone Discoverable (for Pairing)"
-            isAllCaps = false
-            setOnClickListener {
-                ensureBluetoothAndRun { requestDiscoverable() }
-            }
-        }
-        root.addView(discoverableButton, marginParams(8))
-
-        val pairedHeader = TextView(this).apply {
-            text = "3. Tap Your Paired Laptop to Connect:"
-            setTextColor(Color.WHITE)
-            textSize = 15f
             setTypeface(null, Typeface.BOLD)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        root.addView(pairedHeader, marginParams(16))
+        root.addView(hostText, marginParams(6))
+
+        val pairRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val discoverableBtn = Button(this).apply {
+            text = "Make Discoverable"
+            isAllCaps = false
+            setOnClickListener { ensureBluetoothAndRun { requestDiscoverable() } }
+        }
+        val refreshBtn = Button(this).apply {
+            text = "Refresh / Sync"
+            isAllCaps = false
+            setOnClickListener {
+                ensureBluetoothAndRun {
+                    hidManager.ensureRegistered()
+                    hidManager.syncConnectedHost()
+                    refreshPairedDevicesList()
+                }
+            }
+        }
+        pairRow.addView(discoverableBtn, weightParams(1f, rightDp = 6))
+        pairRow.addView(refreshBtn, weightParams(1f, leftDp = 6))
+        root.addView(pairRow, marginParams(10))
 
         pairedDevicesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
         root.addView(pairedDevicesContainer, marginParams(6))
 
-        val refreshButton = Button(this).apply {
-            text = "Refresh Paired Devices"
-            isAllCaps = false
-            setOnClickListener {
-                ensureBluetoothAndRun { refreshPairedDevicesList() }
-            }
+        // --- Live Controller Section ---
+        controlsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        root.addView(refreshButton, marginParams(6))
 
-        testKeyButton = Button(this).apply {
-            text = "Test Key: Type 'a' in Notepad"
-            isAllCaps = false
-            isEnabled = false
-            setOnClickListener {
-                hidManager.sendTestKeyA()
-            }
+        val meetLabel = TextView(this).apply {
+            text = "Google Meet Controls (Windows)"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
         }
-        root.addView(testKeyButton, marginParams(16))
+        controlsContainer.addView(meetLabel, marginParams(14))
 
-        testMouseButton = Button(this).apply {
-            text = "Test Mouse: Move Cursor Right"
-            isAllCaps = false
-            isEnabled = false
-            setOnClickListener {
-                hidManager.sendTestMouseMove()
-            }
-        }
-        root.addView(testMouseButton, marginParams(8))
+        val meetRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        meetRow1.addView(
+            actionButton("Mic (Ctrl+D)") { hidManager.sendKeyCombo(MOD_CTRL, 0x07) },
+            weightParams(1f, rightDp = 4)
+        )
+        meetRow1.addView(
+            actionButton("Cam (Ctrl+E)") { hidManager.sendKeyCombo(MOD_CTRL, 0x08) },
+            weightParams(1f, leftDp = 4)
+        )
+        controlsContainer.addView(meetRow1, marginParams(6))
 
-        val disconnectButton = Button(this).apply {
-            text = "Disconnect / Unregister"
-            isAllCaps = false
-            setOnClickListener {
-                hidManager.unregisterHid()
+        val meetRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        meetRow2.addView(
+            actionButton("Hand (Ctrl+Alt+H)") { hidManager.sendKeyCombo((MOD_CTRL or MOD_ALT), 0x0B) },
+            weightParams(1f, rightDp = 4)
+        )
+        meetRow2.addView(
+            actionButton("Chat (Ctrl+Alt+C)") { hidManager.sendKeyCombo((MOD_CTRL or MOD_ALT), 0x06) },
+            weightParams(1f, leftDp = 4)
+        )
+        controlsContainer.addView(meetRow2, marginParams(6))
+
+        val touchpadLabel = TextView(this).apply {
+            text = "Touchpad (Drag to Move, Tap to Click)"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+        }
+        controlsContainer.addView(touchpadLabel, marginParams(14))
+
+        var lastX = 0f
+        var lastY = 0f
+        var downTime = 0L
+        var moved = false
+
+        val touchpad = TextView(this).apply {
+            text = "Slide finger here to move laptop mouse"
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#9E9E9E"))
+            setBackgroundColor(Color.parseColor("#242424"))
+            textSize = 14f
+            setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        lastX = event.x
+                        lastY = event.y
+                        downTime = System.currentTimeMillis()
+                        moved = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = ((event.x - lastX) * 1.4f).roundToInt()
+                        val dy = ((event.y - lastY) * 1.4f).roundToInt()
+                        if (abs(dx) >= 1 || abs(dy) >= 1) {
+                            moved = true
+                            hidManager.sendMouseMove(dx, dy)
+                            lastX = event.x
+                            lastY = event.y
+                        }
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                        if (!moved && (System.currentTimeMillis() - downTime) < 250L) {
+                            hidManager.sendMouseClick(left = true)
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                true
             }
         }
-        root.addView(disconnectButton, marginParams(8))
+        val padParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(170)
+        ).apply { topMargin = dp(6) }
+        controlsContainer.addView(touchpad, padParams)
+
+        val mouseRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        mouseRow.addView(actionButton("Left Click") { hidManager.sendMouseClick(left = true) }, weightParams(1f, rightDp = 3))
+        mouseRow.addView(actionButton("Right Click") { hidManager.sendMouseClick(left = false) }, weightParams(1f, leftDp = 3, rightDp = 3))
+        mouseRow.addView(actionButton("Scroll Up") { hidManager.sendScroll(3) }, weightParams(1f, leftDp = 3, rightDp = 3))
+        mouseRow.addView(actionButton("Scroll Dn") { hidManager.sendScroll(-3) }, weightParams(1f, leftDp = 3))
+        controlsContainer.addView(mouseRow, marginParams(6))
+
+        val typeLabel = TextView(this).apply {
+            text = "Type Text to Laptop"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+        }
+        controlsContainer.addView(typeLabel, marginParams(14))
+
+        val typeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        textInput = EditText(this).apply {
+            hint = "Type message..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#888888"))
+            setBackgroundColor(Color.parseColor("#1E1E1E"))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+        val sendTextBtn = actionButton("Send") {
+            val txt = textInput.text.toString()
+            if (txt.isNotEmpty()) {
+                hidManager.sendText(txt)
+                textInput.setText("")
+            }
+        }
+        typeRow.addView(textInput, weightParams(2.5f, rightDp = 6))
+        typeRow.addView(sendTextBtn, weightParams(1f))
+        controlsContainer.addView(typeRow, marginParams(6))
+
+        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        keyRow.addView(actionButton("Enter") { hidManager.sendKeyCombo(0, 0x28) }, weightParams(1f, rightDp = 4))
+        keyRow.addView(actionButton("Backspace") { hidManager.sendKeyCombo(0, 0x2A) }, weightParams(1f, leftDp = 4, rightDp = 4))
+        keyRow.addView(actionButton("Esc") { hidManager.sendKeyCombo(0, 0x29) }, weightParams(1f, leftDp = 4))
+        controlsContainer.addView(keyRow, marginParams(6))
+
+        root.addView(controlsContainer)
+        setControlsEnabled(false)
 
         logText = TextView(this).apply {
             text = "Logs:\n"
@@ -227,13 +330,26 @@ class MainActivity : AppCompatActivity() {
         setContentView(scrollRoot)
     }
 
+    private fun actionButton(label: String, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 12f
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun setControlsEnabled(enabled: Boolean) {
+        controlsContainer.alpha = if (enabled) 1.0f else 0.45f
+    }
+
     @SuppressLint("MissingPermission")
     private fun refreshPairedDevicesList() {
         pairedDevicesContainer.removeAllViews()
         val devices = hidManager.getPairedDevices()
         if (devices.isEmpty()) {
             val emptyView = TextView(this).apply {
-                text = "No paired devices found. Pair with your laptop first."
+                text = "No paired laptops yet. Tap Make Discoverable and pair on Windows."
                 setTextColor(Color.parseColor("#BDBDBD"))
                 textSize = 13f
                 setPadding(dp(4), dp(6), dp(4), dp(6))
@@ -241,7 +357,6 @@ class MainActivity : AppCompatActivity() {
             pairedDevicesContainer.addView(emptyView)
             return
         }
-
         devices.forEach { device ->
             val label = device.name ?: device.address
             val btn = Button(this).apply {
@@ -267,14 +382,17 @@ class MainActivity : AppCompatActivity() {
         return LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            topMargin = dp(topDp)
+        ).apply { topMargin = dp(topDp) }
+    }
+
+    private fun weightParams(weight: Float, leftDp: Int = 0, rightDp: Int = 0): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
+            leftMargin = dp(leftDp)
+            rightMargin = dp(rightDp)
         }
     }
 
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
-    }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun ensureBluetoothAndRun(onReady: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -299,8 +417,7 @@ class MainActivity : AppCompatActivity() {
         val manager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = manager?.adapter
         if (adapter == null) {
-            statusText.text = "Status: Bluetooth unsupported on device"
-            appendLog("Device has no BluetoothAdapter.")
+            statusText.text = "Status: Bluetooth unsupported"
             return
         }
         if (!adapter.isEnabled) {
@@ -312,9 +429,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun appendLog(line: String) {
-        if (logLines.size >= 25) {
-            logLines.removeFirst()
-        }
+        if (logLines.size >= 18) logLines.removeFirst()
         logLines.addLast(line)
         logText.text = "Logs:\n" + logLines.joinToString("\n")
     }
@@ -323,12 +438,17 @@ class MainActivity : AppCompatActivity() {
         hidManager.release()
         super.onDestroy()
     }
+
+    companion object {
+        private const val MOD_CTRL = 0x01
+        private const val MOD_ALT = 0x04
+    }
 }
 
 @SuppressLint("MissingPermission")
-class UniversalHidManager(
+class MeetDeckHidManager(
     private val context: Context,
-    private val onStateChanged: (status: String, connectedDeviceName: String?, canSendInput: Boolean, logEntry: String) -> Unit
+    private val onStateChanged: (status: String, connectedDeviceName: String?, isConnected: Boolean, logEntry: String) -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { command -> mainHandler.post(command) }
@@ -339,6 +459,7 @@ class UniversalHidManager(
     private var hidDevice: BluetoothHidDevice? = null
     private var isRegistered = false
     private var connectedHost: BluetoothDevice? = null
+    private var pendingConnectDevice: BluetoothDevice? = null
 
     private val lastKeyboardReport = ByteArray(8)
     private val lastMouseReport = ByteArray(4)
@@ -347,13 +468,8 @@ class UniversalHidManager(
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
             if (profile == BluetoothProfile.HID_DEVICE) {
                 hidDevice = proxy as BluetoothHidDevice
-                postState(
-                    status = "HID ready — auto-registering...",
-                    connectedDeviceName = connectedHost?.name ?: connectedHost?.address,
-                    canSendInput = false,
-                    logEntry = "HID_DEVICE proxy connected."
-                )
-                registerComboHid()
+                postState("HID service ready — registering...", null, false, "HID_DEVICE proxy connected.")
+                registerFresh()
             }
         }
 
@@ -362,12 +478,7 @@ class UniversalHidManager(
                 isRegistered = false
                 connectedHost = null
                 hidDevice = null
-                postState(
-                    status = "HID proxy disconnected",
-                    connectedDeviceName = null,
-                    canSendInput = false,
-                    logEntry = "HID_DEVICE proxy disconnected."
-                )
+                postState("HID service disconnected", null, false, "HID_DEVICE proxy disconnected.")
             }
         }
     }
@@ -377,23 +488,29 @@ class UniversalHidManager(
             isRegistered = registered
             if (!registered) {
                 connectedHost = null
-            } else if (pluggedDevice != null) {
-                val state = hidDevice?.getConnectionState(pluggedDevice)
-                if (state == BluetoothProfile.STATE_CONNECTED) {
-                    connectedHost = pluggedDevice
-                }
+                postState("HID not registered — close other remote apps & tap Refresh", null, false, "onAppStatusChanged: registered=false")
+                return
             }
-            val hostLabel = connectedHost?.name ?: connectedHost?.address
+
+            syncConnectedHostInternal()
+            val pending = pendingConnectDevice
+            if (connectedHost == null && pending != null) {
+                pendingConnectDevice = null
+                val ok = hidDevice?.connect(pending) == true
+                postState(
+                    if (ok) "Connecting to ${pending.name ?: pending.address}..." else "Registered — tap your laptop below",
+                    null,
+                    false,
+                    "Auto-connect(${pending.name ?: pending.address})=$ok"
+                )
+                return
+            }
+
             postState(
-                status = if (registered) {
-                    if (connectedHost != null) "Connected — Ready to Send Input"
-                    else "Registered — Tap Your Laptop Below to Connect"
-                } else {
-                    "Unregistered / Registration Failed"
-                },
-                connectedDeviceName = hostLabel,
-                canSendInput = isRegistered && connectedHost != null,
-                logEntry = "onAppStatusChanged: registered=$registered, plugged=${pluggedDevice?.name ?: pluggedDevice?.address}"
+                if (connectedHost != null) "Connected — Ready!" else "Registered — tap your laptop below",
+                connectedHost?.name ?: connectedHost?.address,
+                connectedHost != null,
+                "Registered OK. Host=${connectedHost?.name ?: "None"}"
             )
         }
 
@@ -402,38 +519,26 @@ class UniversalHidManager(
                 BluetoothProfile.STATE_CONNECTED -> {
                     connectedHost = device
                     postState(
-                        status = "Connected — Ready to Send Input",
-                        connectedDeviceName = device?.name ?: device?.address,
-                        canSendInput = isRegistered,
-                        logEntry = "CONNECTED to ${device?.name ?: device?.address}"
+                        "Connected — Ready!",
+                        device?.name ?: device?.address,
+                        true,
+                        "CONNECTED to ${device?.name ?: device?.address}"
                     )
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
-                    if (connectedHost?.address == device?.address) {
-                        connectedHost = null
-                    }
+                    if (connectedHost?.address == device?.address) connectedHost = null
                     postState(
-                        status = if (isRegistered) "Registered — Disconnected" else "Unregistered",
-                        connectedDeviceName = connectedHost?.name ?: connectedHost?.address,
-                        canSendInput = false,
-                        logEntry = "Disconnected from ${device?.name ?: device?.address}"
+                        if (isRegistered) "Disconnected — tap your laptop to reconnect" else "Unregistered",
+                        connectedHost?.name ?: connectedHost?.address,
+                        connectedHost != null,
+                        "Disconnected from ${device?.name ?: device?.address}"
                     )
                 }
                 BluetoothProfile.STATE_CONNECTING -> {
-                    postState(
-                        status = "Connecting to ${device?.name ?: "PC"}...",
-                        connectedDeviceName = device?.name ?: device?.address,
-                        canSendInput = false,
-                        logEntry = "Connecting to ${device?.name ?: device?.address}..."
-                    )
+                    postState("Connecting to ${device?.name ?: "PC"}...", device?.name, false, "Connecting...")
                 }
                 BluetoothProfile.STATE_DISCONNECTING -> {
-                    postState(
-                        status = "Disconnecting...",
-                        connectedDeviceName = device?.name ?: device?.address,
-                        canSendInput = false,
-                        logEntry = "Disconnecting from ${device?.address}"
-                    )
+                    postState("Disconnecting...", device?.name, false, "Disconnecting...")
                 }
             }
         }
@@ -446,52 +551,77 @@ class UniversalHidManager(
                 MOUSE_REPORT_ID -> proxy.replyReport(host, type, id, lastMouseReport)
                 else -> proxy.reportError(host, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID)
             }
-            postState(
-                status = if (connectedHost != null) "Connected — Handshake OK" else "Registered",
-                connectedDeviceName = connectedHost?.name ?: connectedHost?.address,
-                canSendInput = isRegistered && connectedHost != null,
-                logEntry = "Handled GET_REPORT id=$id"
-            )
         }
 
         override fun onSetReport(device: BluetoothDevice?, type: Byte, id: Byte, data: ByteArray?) {
             val proxy = hidDevice ?: return
             val host = device ?: return
             proxy.reportError(host, BluetoothHidDevice.ERROR_RSP_SUCCESS)
-            postState(
-                status = if (connectedHost != null) "Connected — Ready to Send Input" else "Registered",
-                connectedDeviceName = connectedHost?.name ?: connectedHost?.address,
-                canSendInput = isRegistered && connectedHost != null,
-                logEntry = "Handled SET_REPORT id=$id"
-            )
         }
 
-        override fun onSetProtocol(device: BluetoothDevice?, protocol: Byte) {
-            postState(
-                status = if (connectedHost != null) "Connected — Protocol Set" else "Registered",
-                connectedDeviceName = connectedHost?.name ?: connectedHost?.address,
-                canSendInput = isRegistered && connectedHost != null,
-                logEntry = "Host set protocol=$protocol"
-            )
+        override fun onVirtualCableUnplug(device: BluetoothDevice?) {
+            if (connectedHost?.address == device?.address) connectedHost = null
+            postState("Host unplugged — re-pair if needed", null, false, "Virtual cable unplug from ${device?.address}")
         }
     }
 
     fun initialize(): Boolean {
-        val adapter = bluetoothAdapter ?: run {
-            postState("Unsupported: No Bluetooth adapter", null, false, "BluetoothAdapter is null.")
-            return false
-        }
-        if (!adapter.isEnabled) {
-            postState("Bluetooth is OFF", null, false, "Bluetooth disabled.")
-            return false
-        }
-        val ok = adapter.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
+        val adapter = bluetoothAdapter ?: return false
+        if (!adapter.isEnabled) return false
+        return adapter.getProfileProxy(context, profileListener, BluetoothProfile.HID_DEVICE)
+    }
+
+    fun ensureRegistered() {
+        if (!isRegistered) registerFresh()
+    }
+
+    private fun registerFresh() {
+        val proxy = hidDevice ?: return
+        if (isRegistered) return
+        val sdp = BluetoothHidDeviceAppSdpSettings(
+            "MeetDeck",
+            "MeetDeck Wireless Keyboard & Mouse",
+            "MeetDeck",
+            BluetoothHidDevice.SUBCLASS1_COMBO,
+            COMBO_REPORT_DESCRIPTOR
+        )
+        val ok = proxy.registerApp(sdp, null, null, mainExecutor, hidCallback)
         if (!ok) {
-            postState("HID_DEVICE profile unavailable", null, false, "getProfileProxy returned false.")
-            return false
+            // Clear any stale registration and retry once
+            runCatching { proxy.unregisterApp() }
+            val retryOk = proxy.registerApp(sdp, null, null, mainExecutor, hidCallback)
+            if (!retryOk) {
+                isRegistered = false
+                postState(
+                    "HID slot busy — force-stop other remote apps",
+                    null,
+                    false,
+                    "registerApp failed twice (another app holds HID)."
+                )
+            }
         }
-        postState("Starting HID service...", null, false, "Requested HID_DEVICE proxy.")
-        return true
+    }
+
+    fun syncConnectedHost() {
+        val prev = connectedHost?.address
+        syncConnectedHostInternal()
+        val now = connectedHost?.address
+        if (now != null && now != prev) {
+            postState(
+                "Connected — Ready!",
+                connectedHost?.name ?: connectedHost?.address,
+                true,
+                "Synced active host: ${connectedHost?.name ?: now}"
+            )
+        }
+    }
+
+    private fun syncConnectedHostInternal() {
+        val proxy = hidDevice ?: return
+        val active = runCatching { proxy.connectedDevices }.getOrDefault(emptyList())
+        if (active.isNotEmpty()) {
+            connectedHost = active.first()
+        }
     }
 
     fun getPairedDevices(): List<BluetoothDevice> {
@@ -500,104 +630,93 @@ class UniversalHidManager(
         }.getOrDefault(emptyList())
     }
 
-    fun registerComboHid() {
-        val proxy = hidDevice ?: run {
-            postState("HID proxy unavailable — reopen app", null, false, "Register failed: proxy null.")
-            return
-        }
-        val sdpSettings = BluetoothHidDeviceAppSdpSettings(
-            "MeetDeck Controller",
-            "MeetDeck Bluetooth Keyboard & Mouse",
-            "MeetDeck",
-            BluetoothHidDevice.SUBCLASS1_COMBO,
-            COMBO_REPORT_DESCRIPTOR
-        )
-        val accepted = proxy.registerApp(sdpSettings, null, null, mainExecutor, hidCallback)
-        if (!accepted) {
-            isRegistered = false
-            postState("Registration rejected — tap Disconnect and retry", null, false, "registerApp() returned false.")
-        } else {
-            postState(
-                "Registering Keyboard + Mouse HID...",
-                connectedHost?.name ?: connectedHost?.address,
-                false,
-                "registerApp() accepted."
-            )
-        }
-    }
-
     fun connectToHost(device: BluetoothDevice) {
         val proxy = hidDevice ?: run {
-            postState("HID not ready", null, false, "connect failed: proxy null.")
+            postState("HID starting... tap again in 2s", null, false, "Proxy null on connect.")
+            initialize()
             return
         }
         if (!isRegistered) {
-            postState("Tap Register first", null, false, "connect failed: not registered.")
+            pendingConnectDevice = device
+            registerFresh()
+            postState("Registering then connecting...", null, false, "Queued connect for ${device.name ?: device.address}")
+            return
+        }
+        if (proxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED) {
+            connectedHost = device
+            postState("Connected — Ready!", device.name ?: device.address, true, "Already connected to ${device.name}")
             return
         }
         val started = proxy.connect(device)
         postState(
-            status = if (started) "Connecting to ${device.name ?: device.address}..." else "Connect rejected — re-pair on Windows",
-            connectedDeviceName = connectedHost?.name ?: connectedHost?.address,
-            canSendInput = isRegistered && connectedHost != null,
-            logEntry = "connect(${device.name ?: device.address}) returned $started"
+            if (started) "Connecting to ${device.name ?: device.address}..." else "Windows rejected HID — remove phone in Windows & re-pair",
+            connectedHost?.name ?: connectedHost?.address,
+            connectedHost != null,
+            "connect(${device.name ?: device.address})=$started"
         )
     }
 
-    fun unregisterHid() {
-        val proxy = hidDevice
-        connectedHost?.let { host ->
-            runCatching { proxy?.disconnect(host) }
-        }
-        val ok = if (proxy != null) runCatching { proxy.unregisterApp() }.getOrDefault(false) else false
-        isRegistered = false
-        connectedHost = null
-        postState("Unregistered", null, false, "unregisterApp() result=$ok")
-    }
-
-    fun sendTestKeyA(): Boolean {
-        val proxy = hidDevice ?: return false
-        val host = connectedHost ?: return false
-
-        val press = byteArrayOf(0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00)
+    fun sendKeyCombo(modifier: Int, hidCode: Int) {
+        val proxy = hidDevice ?: return
+        val host = connectedHost ?: return
+        val press = byteArrayOf(modifier.toByte(), 0x00, hidCode.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00)
         val release = byteArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
-
         press.copyInto(lastKeyboardReport)
-        val pressOk = proxy.sendReport(host, KEYBOARD_REPORT_ID, press)
+        proxy.sendReport(host, KEYBOARD_REPORT_ID, press)
         mainHandler.postDelayed({
             release.copyInto(lastKeyboardReport)
-            val releaseOk = proxy.sendReport(host, KEYBOARD_REPORT_ID, release)
-            postState(
-                if (pressOk && releaseOk) "Sent key 'a'" else "Key send failed",
-                host.name ?: host.address,
-                isRegistered && connectedHost != null,
-                "Key 'a': press=$pressOk, release=$releaseOk"
-            )
-        }, 40L)
-        return pressOk
+            proxy.sendReport(host, KEYBOARD_REPORT_ID, release)
+        }, 35L)
     }
 
-    fun sendTestMouseMove(): Boolean {
-        val proxy = hidDevice ?: return false
-        val host = connectedHost ?: return false
+    fun sendText(text: String) {
+        var delayMs = 0L
+        for (ch in text) {
+            val pair = charToHid(ch) ?: continue
+            val mod = pair.first
+            val code = pair.second
+            mainHandler.postDelayed({ sendKeyCombo(mod, code) }, delayMs)
+            delayMs += 55L
+        }
+    }
 
-        // [buttons=0, dx=+40, dy=0, wheel=0]
-        val moveReport = byteArrayOf(0x00, 40, 0x00, 0x00)
-        moveReport.copyInto(lastMouseReport)
-        val ok = proxy.sendReport(host, MOUSE_REPORT_ID, moveReport)
-        postState(
-            if (ok) "Moved mouse cursor right" else "Mouse send failed",
-            host.name ?: host.address,
-            isRegistered && connectedHost != null,
-            "Mouse move +40px: ok=$ok"
+    fun sendMouseMove(dx: Int, dy: Int) {
+        val proxy = hidDevice ?: return
+        val host = connectedHost ?: return
+        val report = byteArrayOf(
+            0x00,
+            dx.coerceIn(-127, 127).toByte(),
+            dy.coerceIn(-127, 127).toByte(),
+            0x00
         )
-        return ok
+        report.copyInto(lastMouseReport)
+        proxy.sendReport(host, MOUSE_REPORT_ID, report)
+    }
+
+    fun sendMouseClick(left: Boolean) {
+        val proxy = hidDevice ?: return
+        val host = connectedHost ?: return
+        val btn: Byte = if (left) 0x01 else 0x02
+        val down = byteArrayOf(btn, 0x00, 0x00, 0x00)
+        val up = byteArrayOf(0x00, 0x00, 0x00, 0x00)
+        down.copyInto(lastMouseReport)
+        proxy.sendReport(host, MOUSE_REPORT_ID, down)
+        mainHandler.postDelayed({
+            up.copyInto(lastMouseReport)
+            proxy.sendReport(host, MOUSE_REPORT_ID, up)
+        }, 35L)
+    }
+
+    fun sendScroll(amount: Int) {
+        val proxy = hidDevice ?: return
+        val host = connectedHost ?: return
+        val report = byteArrayOf(0x00, 0x00, 0x00, amount.coerceIn(-127, 127).toByte())
+        report.copyInto(lastMouseReport)
+        proxy.sendReport(host, MOUSE_REPORT_ID, report)
     }
 
     fun release() {
-        runCatching {
-            if (isRegistered) hidDevice?.unregisterApp()
-        }
+        runCatching { if (isRegistered) hidDevice?.unregisterApp() }
         hidDevice?.let { proxy ->
             runCatching { bluetoothAdapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy) }
         }
@@ -606,14 +725,41 @@ class UniversalHidManager(
         isRegistered = false
     }
 
+    private fun charToHid(c: Char): Pair<Int, Int>? {
+        val shift = 0x02
+        return when (c) {
+            in 'a'..'z' -> 0 to (0x04 + (c - 'a'))
+            in 'A'..'Z' -> shift to (0x04 + (c - 'A'))
+            in '1'..'9' -> 0 to (0x1E + (c - '1'))
+            '0' -> 0 to 0x27
+            ' ' -> 0 to 0x2C
+            '\n' -> 0 to 0x28
+            '.' -> 0 to 0x37
+            ',' -> 0 to 0x36
+            '?' -> shift to 0x38
+            '/' -> 0 to 0x38
+            '!' -> shift to 0x1E
+            '@' -> shift to 0x1F
+            '-' -> 0 to 0x2D
+            '_' -> shift to 0x2D
+            ':' -> shift to 0x33
+            ';' -> 0 to 0x33
+            '\'' -> 0 to 0x34
+            '"' -> shift to 0x34
+            '(' -> shift to 0x26
+            ')' -> shift to 0x27
+            else -> null
+        }
+    }
+
     private fun postState(
         status: String,
         connectedDeviceName: String?,
-        canSendInput: Boolean,
+        isConnected: Boolean,
         logEntry: String
     ) {
         mainHandler.post {
-            onStateChanged(status, connectedDeviceName, canSendInput, logEntry)
+            onStateChanged(status, connectedDeviceName, isConnected, logEntry)
         }
     }
 
@@ -621,72 +767,29 @@ class UniversalHidManager(
         private const val KEYBOARD_REPORT_ID = 1
         private const val MOUSE_REPORT_ID = 2
 
-        // Combined USB HID Descriptor: Report ID 1 = Keyboard, Report ID 2 = Mouse
         private val COMBO_REPORT_DESCRIPTOR = byteArrayOf(
-            // --- Keyboard (Report ID 1) ---
-            0x05, 0x01,             // Usage Page (Generic Desktop)
-            0x09, 0x06,             // Usage (Keyboard)
-            0xA1.toByte(), 0x01,    // Collection (Application)
-            0x85.toByte(), 0x01,    //   Report ID (1)
-            0x05, 0x07,             //   Usage Page (Keyboard/Keypad)
-            0x19, 0xE0.toByte(),    //   Usage Minimum (Left Control)
-            0x29, 0xE7.toByte(),    //   Usage Maximum (Right GUI)
-            0x15, 0x00,             //   Logical Minimum (0)
-            0x25, 0x01,             //   Logical Maximum (1)
-            0x75, 0x01,             //   Report Size (1)
-            0x95.toByte(), 0x08,    //   Report Count (8)
-            0x81.toByte(), 0x02,    //   Input (Modifier byte)
-            0x95.toByte(), 0x01,    //   Report Count (1)
-            0x75, 0x08,             //   Report Size (8)
-            0x81.toByte(), 0x01,    //   Input (Reserved byte)
-            0x95.toByte(), 0x05,    //   Report Count (5)
-            0x75, 0x01,             //   Report Size (1)
-            0x05, 0x08,             //   Usage Page (LEDs)
-            0x19, 0x01,             //   Usage Minimum (Num Lock)
-            0x29, 0x05,             //   Usage Maximum (Kana)
-            0x91.toByte(), 0x02,    //   Output (LED bits)
-            0x95.toByte(), 0x01,    //   Report Count (1)
-            0x75, 0x03,             //   Report Size (3)
-            0x91.toByte(), 0x01,    //   Output (LED padding)
-            0x95.toByte(), 0x06,    //   Report Count (6)
-            0x75, 0x08,             //   Report Size (8)
-            0x15, 0x00,             //   Logical Minimum (0)
-            0x25, 0x65,             //   Logical Maximum (101)
-            0x05, 0x07,             //   Usage Page (Keyboard/Keypad)
-            0x19, 0x00,             //   Usage Minimum (0)
-            0x29, 0x65,             //   Usage Maximum (101)
-            0x81.toByte(), 0x00,    //   Input (6 key codes)
-            0xC0.toByte(),          // End Collection
+            // Keyboard (Report ID 1)
+            0x05, 0x01, 0x09, 0x06, 0xA1.toByte(), 0x01,
+            0x85.toByte(), 0x01,
+            0x05, 0x07, 0x19, 0xE0.toByte(), 0x29, 0xE7.toByte(),
+            0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95.toByte(), 0x08, 0x81.toByte(), 0x02,
+            0x95.toByte(), 0x01, 0x75, 0x08, 0x81.toByte(), 0x01,
+            0x95.toByte(), 0x05, 0x75, 0x01, 0x05, 0x08, 0x19, 0x01, 0x29, 0x05, 0x91.toByte(), 0x02,
+            0x95.toByte(), 0x01, 0x75, 0x03, 0x91.toByte(), 0x01,
+            0x95.toByte(), 0x06, 0x75, 0x08, 0x15, 0x00, 0x25, 0x65,
+            0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x81.toByte(), 0x00,
+            0xC0.toByte(),
 
-            // --- Mouse (Report ID 2) ---
-            0x05, 0x01,             // Usage Page (Generic Desktop)
-            0x09, 0x02,             // Usage (Mouse)
-            0xA1.toByte(), 0x01,    // Collection (Application)
-            0x85.toByte(), 0x02,    //   Report ID (2)
-            0x09, 0x01,             //   Usage (Pointer)
-            0xA1.toByte(), 0x00,    //   Collection (Physical)
-            0x05, 0x09,             //     Usage Page (Button)
-            0x19, 0x01,             //     Usage Minimum (Button 1)
-            0x29, 0x03,             //     Usage Maximum (Button 3)
-            0x15, 0x00,             //     Logical Minimum (0)
-            0x25, 0x01,             //     Logical Maximum (1)
-            0x95.toByte(), 0x03,    //     Report Count (3)
-            0x75, 0x01,             //     Report Size (1)
-            0x81.toByte(), 0x02,    //     Input (3 Button bits)
-            0x95.toByte(), 0x01,    //     Report Count (1)
-            0x75, 0x05,             //     Report Size (5)
-            0x81.toByte(), 0x01,    //     Input (5 Padding bits)
-            0x05, 0x01,             //     Usage Page (Generic Desktop)
-            0x09, 0x30,             //     Usage (X)
-            0x09, 0x31,             //     Usage (Y)
-            0x09, 0x38,             //     Usage (Wheel)
-            0x15, 0x81.toByte(),    //     Logical Minimum (-127)
-            0x25, 0x7F,             //     Logical Maximum (127)
-            0x75, 0x08,             //     Report Size (8)
-            0x95.toByte(), 0x03,    //     Report Count (3)
-            0x81.toByte(), 0x06,    //     Input (Data, Var, Rel)
-            0xC0.toByte(),          //   End Collection
-            0xC0.toByte()           // End Collection
+            // Mouse (Report ID 2)
+            0x05, 0x01, 0x09, 0x02, 0xA1.toByte(), 0x01,
+            0x85.toByte(), 0x02,
+            0x09, 0x01, 0xA1.toByte(), 0x00,
+            0x05, 0x09, 0x19, 0x01, 0x29, 0x03,
+            0x15, 0x00, 0x25, 0x01, 0x95.toByte(), 0x03, 0x75, 0x01, 0x81.toByte(), 0x02,
+            0x95.toByte(), 0x01, 0x75, 0x05, 0x81.toByte(), 0x01,
+            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38,
+            0x15, 0x81.toByte(), 0x25, 0x7F, 0x75, 0x08, 0x95.toByte(), 0x03, 0x81.toByte(), 0x06,
+            0xC0.toByte(), 0xC0.toByte()
         )
     }
 }
