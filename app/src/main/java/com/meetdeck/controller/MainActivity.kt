@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.meetdeck.controller
 
 import android.Manifest
@@ -12,52 +14,158 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.Typeface
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.view.HapticFeedbackConstants
+import android.view.WindowManager
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachPointer
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Backspace
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BluetoothConnected
+import androidx.compose.material.icons.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.KeyboardReturn
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Slideshow
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import java.util.concurrent.Executor
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.hypot
+
+// --- Google Meet Dark Design Tokens ---
+private val MeetBg = Color(0xFF131314)
+private val MeetSurface = Color(0xFF202124)
+private val MeetSurfaceElevated = Color(0xFF28292C)
+private val MeetPill = Color(0xFF3C4043)
+private val MeetBorder = Color(0xFF3C4043)
+private val MeetTextPrimary = Color(0xFFE8EAED)
+private val MeetTextSecondary = Color(0xFF9AA0A6)
+private val MeetRed = Color(0xFFEA4335)
+private val MeetBlue = Color(0xFF8AB4F8)
+private val MeetBlueDark = Color(0xFF062E6F)
+private val MeetAmber = Color(0xFFFDD663)
+private val MeetAmberDark = Color(0xFF3E2E00)
+private val MeetGreen = Color(0xFF81C995)
+
+data class PairedHostItem(
+    val name: String,
+    val address: String,
+    val device: BluetoothDevice
+)
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var statusText: TextView
-    private lateinit var hostText: TextView
-    private lateinit var pairedDevicesContainer: LinearLayout
-    private lateinit var controlsContainer: LinearLayout
-    private lateinit var textInput: EditText
-    private lateinit var logText: TextView
-
     private lateinit var hidManager: MeetDeckHidManager
-    private val logLines = ArrayDeque<String>()
     private var pendingBluetoothAction: (() -> Unit)? = null
+
+    private var statusMessage by mutableStateOf("Starting Bluetooth HID...")
+    private var connectedHostName by mutableStateOf<String?>(null)
+    private var isConnected by mutableStateOf(false)
+    private val pairedHosts = mutableStateListOf<PairedHostItem>()
+    private val logs = mutableStateListOf<String>()
 
     private val bluetoothPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (results.values.all { it }) {
-            appendLog("Bluetooth permissions granted.")
+            addLog("Bluetooth permissions granted.")
             val action = pendingBluetoothAction
             pendingBluetoothAction = null
             if (action != null) ensureBluetoothEnabledAndRun(action)
         } else {
             pendingBluetoothAction = null
-            statusText.text = "Status: Nearby Devices permission denied"
-            appendLog("Enable Nearby Devices permission in App Info.")
+            statusMessage = "Nearby Devices permission required"
+            addLog("Permission denied. Allow Nearby Devices in App Info.")
         }
     }
 
@@ -70,7 +178,7 @@ class MainActivity : AppCompatActivity() {
             action?.invoke()
         } else {
             pendingBluetoothAction = null
-            statusText.text = "Status: Bluetooth required"
+            statusMessage = "Bluetooth is turned off"
         }
     }
 
@@ -78,28 +186,75 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != Activity.RESULT_CANCELED) {
-            appendLog("Discoverable for ${result.resultCode}s. Pair from Windows now.")
+            addLog("Phone discoverable for ${result.resultCode}s.")
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildUi()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
-        hidManager = MeetDeckHidManager(this) { status, connectedDeviceName, isConnected, logEntry ->
-            statusText.text = "Status: $status"
-            hostText.text = "Connected PC: ${connectedDeviceName ?: "None"}"
-            hostText.setTextColor(
-                if (isConnected) Color.parseColor("#69F0AE") else Color.parseColor("#90CAF9")
-            )
-            setControlsEnabled(isConnected)
-            appendLog(logEntry)
-            refreshPairedDevicesList()
+        hidManager = MeetDeckHidManager(this) { status, hostName, connected, logEntry ->
+            statusMessage = status
+            connectedHostName = hostName
+            isConnected = connected
+            if (connected) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            addLog(logEntry)
+            refreshPairedHosts()
         }
 
         ensureBluetoothAndRun {
             hidManager.initialize()
-            refreshPairedDevicesList()
+            refreshPairedHosts()
+        }
+
+        setContent {
+            val colorScheme = darkColorScheme(
+                primary = MeetBlue,
+                onPrimary = MeetBlueDark,
+                background = MeetBg,
+                surface = MeetSurface,
+                surfaceVariant = MeetSurfaceElevated,
+                onBackground = MeetTextPrimary,
+                onSurface = MeetTextPrimary
+            )
+            MaterialTheme(colorScheme = colorScheme) {
+                MeetDeckApp(
+                    statusMessage = statusMessage,
+                    connectedHostName = connectedHostName,
+                    isConnected = isConnected,
+                    pairedHosts = pairedHosts,
+                    logs = logs,
+                    onConnectHost = { device ->
+                        ensureBluetoothAndRun { hidManager.connectToHost(device) }
+                    },
+                    onDisconnect = { hidManager.disconnectActiveHost() },
+                    onMakeDiscoverable = {
+                        ensureBluetoothAndRun { requestDiscoverable() }
+                    },
+                    onRefresh = {
+                        ensureBluetoothAndRun {
+                            hidManager.ensureRegistered()
+                            hidManager.syncConnectedHost()
+                            refreshPairedHosts()
+                        }
+                    },
+                    onSendShortcut = { mod, code -> hidManager.enqueueShortcut(mod, code) },
+                    onSendChar = { ch -> hidManager.enqueueChar(ch) },
+                    onSendBackspace = { hidManager.enqueueKey(0, 0x2A) },
+                    onMouseMove = { dx, dy -> hidManager.sendMouseMove(dx, dy) },
+                    onMouseClick = { left -> hidManager.sendMouseClick(left) },
+                    onMouseScroll = { delta -> hidManager.sendScroll(delta) }
+                )
+            }
         }
     }
 
@@ -107,267 +262,26 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::hidManager.isInitialized) {
             hidManager.syncConnectedHost()
-            refreshPairedDevicesList()
+            refreshPairedHosts()
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun buildUi() {
-        val scrollRoot = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#121212"))
-        }
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(20), dp(16), dp(24))
-        }
-
-        val title = TextView(this).apply {
-            text = "MeetDeck Controller"
-            setTextColor(Color.WHITE)
-            textSize = 20f
-            setTypeface(null, Typeface.BOLD)
-        }
-        root.addView(title)
-
-        statusText = TextView(this).apply {
-            text = "Status: Starting..."
-            setTextColor(Color.parseColor("#E0E0E0"))
-            setBackgroundColor(Color.parseColor("#1E1E1E"))
-            textSize = 13f
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        root.addView(statusText, marginParams(10))
-
-        hostText = TextView(this).apply {
-            text = "Connected PC: None"
-            setTextColor(Color.parseColor("#90CAF9"))
-            setBackgroundColor(Color.parseColor("#1E1E1E"))
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-        }
-        root.addView(hostText, marginParams(6))
-
-        val pairRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val discoverableBtn = Button(this).apply {
-            text = "Make Discoverable"
-            isAllCaps = false
-            setOnClickListener { ensureBluetoothAndRun { requestDiscoverable() } }
-        }
-        val refreshBtn = Button(this).apply {
-            text = "Refresh / Sync"
-            isAllCaps = false
-            setOnClickListener {
-                ensureBluetoothAndRun {
-                    hidManager.ensureRegistered()
-                    hidManager.syncConnectedHost()
-                    refreshPairedDevicesList()
-                }
-            }
-        }
-        pairRow.addView(discoverableBtn, weightParams(1f, rightDp = 6))
-        pairRow.addView(refreshBtn, weightParams(1f, leftDp = 6))
-        root.addView(pairRow, marginParams(10))
-
-        pairedDevicesContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        root.addView(pairedDevicesContainer, marginParams(6))
-
-        // --- Live Controller Section ---
-        controlsContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        val meetLabel = TextView(this).apply {
-            text = "Google Meet Controls (Windows)"
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-        }
-        controlsContainer.addView(meetLabel, marginParams(14))
-
-        val meetRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        meetRow1.addView(
-            actionButton("Mic (Ctrl+D)") { hidManager.sendKeyCombo(MOD_CTRL, 0x07) },
-            weightParams(1f, rightDp = 4)
-        )
-        meetRow1.addView(
-            actionButton("Cam (Ctrl+E)") { hidManager.sendKeyCombo(MOD_CTRL, 0x08) },
-            weightParams(1f, leftDp = 4)
-        )
-        controlsContainer.addView(meetRow1, marginParams(6))
-
-        val meetRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        meetRow2.addView(
-            actionButton("Hand (Ctrl+Alt+H)") { hidManager.sendKeyCombo((MOD_CTRL or MOD_ALT), 0x0B) },
-            weightParams(1f, rightDp = 4)
-        )
-        meetRow2.addView(
-            actionButton("Chat (Ctrl+Alt+C)") { hidManager.sendKeyCombo((MOD_CTRL or MOD_ALT), 0x06) },
-            weightParams(1f, leftDp = 4)
-        )
-        controlsContainer.addView(meetRow2, marginParams(6))
-
-        val touchpadLabel = TextView(this).apply {
-            text = "Touchpad (Drag to Move, Tap to Click)"
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-        }
-        controlsContainer.addView(touchpadLabel, marginParams(14))
-
-        var lastX = 0f
-        var lastY = 0f
-        var downTime = 0L
-        var moved = false
-
-        val touchpad = TextView(this).apply {
-            text = "Slide finger here to move laptop mouse"
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#9E9E9E"))
-            setBackgroundColor(Color.parseColor("#242424"))
-            textSize = 14f
-            setOnTouchListener { v, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(true)
-                        lastX = event.x
-                        lastY = event.y
-                        downTime = System.currentTimeMillis()
-                        moved = false
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = ((event.x - lastX) * 1.4f).roundToInt()
-                        val dy = ((event.y - lastY) * 1.4f).roundToInt()
-                        if (abs(dx) >= 1 || abs(dy) >= 1) {
-                            moved = true
-                            hidManager.sendMouseMove(dx, dy)
-                            lastX = event.x
-                            lastY = event.y
-                        }
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(false)
-                        if (!moved && (System.currentTimeMillis() - downTime) < 250L) {
-                            hidManager.sendMouseClick(left = true)
-                        }
-                    }
-                    MotionEvent.ACTION_CANCEL -> {
-                        v.parent?.requestDisallowInterceptTouchEvent(false)
-                    }
-                }
-                true
-            }
-        }
-        val padParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(170)
-        ).apply { topMargin = dp(6) }
-        controlsContainer.addView(touchpad, padParams)
-
-        val mouseRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        mouseRow.addView(actionButton("Left Click") { hidManager.sendMouseClick(left = true) }, weightParams(1f, rightDp = 3))
-        mouseRow.addView(actionButton("Right Click") { hidManager.sendMouseClick(left = false) }, weightParams(1f, leftDp = 3, rightDp = 3))
-        mouseRow.addView(actionButton("Scroll Up") { hidManager.sendScroll(3) }, weightParams(1f, leftDp = 3, rightDp = 3))
-        mouseRow.addView(actionButton("Scroll Dn") { hidManager.sendScroll(-3) }, weightParams(1f, leftDp = 3))
-        controlsContainer.addView(mouseRow, marginParams(6))
-
-        val typeLabel = TextView(this).apply {
-            text = "Type Text to Laptop"
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-        }
-        controlsContainer.addView(typeLabel, marginParams(14))
-
-        val typeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        textInput = EditText(this).apply {
-            hint = "Type message..."
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#888888"))
-            setBackgroundColor(Color.parseColor("#1E1E1E"))
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        val sendTextBtn = actionButton("Send") {
-            val txt = textInput.text.toString()
-            if (txt.isNotEmpty()) {
-                hidManager.sendText(txt)
-                textInput.setText("")
-            }
-        }
-        typeRow.addView(textInput, weightParams(2.5f, rightDp = 6))
-        typeRow.addView(sendTextBtn, weightParams(1f))
-        controlsContainer.addView(typeRow, marginParams(6))
-
-        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        keyRow.addView(actionButton("Enter") { hidManager.sendKeyCombo(0, 0x28) }, weightParams(1f, rightDp = 4))
-        keyRow.addView(actionButton("Backspace") { hidManager.sendKeyCombo(0, 0x2A) }, weightParams(1f, leftDp = 4, rightDp = 4))
-        keyRow.addView(actionButton("Esc") { hidManager.sendKeyCombo(0, 0x29) }, weightParams(1f, leftDp = 4))
-        controlsContainer.addView(keyRow, marginParams(6))
-
-        root.addView(controlsContainer)
-        setControlsEnabled(false)
-
-        logText = TextView(this).apply {
-            text = "Logs:\n"
-            setTextColor(Color.parseColor("#A5D6A7"))
-            setBackgroundColor(Color.parseColor("#0A0A0A"))
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        root.addView(logText, marginParams(14))
-
-        scrollRoot.addView(
-            root,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
-        setContentView(scrollRoot)
-    }
-
-    private fun actionButton(label: String, onClick: () -> Unit): Button {
-        return Button(this).apply {
-            text = label
-            isAllCaps = false
-            textSize = 12f
-            setOnClickListener { onClick() }
-        }
-    }
-
-    private fun setControlsEnabled(enabled: Boolean) {
-        controlsContainer.alpha = if (enabled) 1.0f else 0.45f
+    override fun onDestroy() {
+        hidManager.release()
+        super.onDestroy()
     }
 
     @SuppressLint("MissingPermission")
-    private fun refreshPairedDevicesList() {
-        pairedDevicesContainer.removeAllViews()
-        val devices = hidManager.getPairedDevices()
-        if (devices.isEmpty()) {
-            val emptyView = TextView(this).apply {
-                text = "No paired laptops yet. Tap Make Discoverable and pair on Windows."
-                setTextColor(Color.parseColor("#BDBDBD"))
-                textSize = 13f
-                setPadding(dp(4), dp(6), dp(4), dp(6))
-            }
-            pairedDevicesContainer.addView(emptyView)
-            return
+    private fun refreshPairedHosts() {
+        val list = hidManager.getPairedDevices().map { dev ->
+            PairedHostItem(
+                name = dev.name ?: dev.address,
+                address = dev.address,
+                device = dev
+            )
         }
-        devices.forEach { device ->
-            val label = device.name ?: device.address
-            val btn = Button(this).apply {
-                text = "Connect to $label"
-                isAllCaps = false
-                setOnClickListener {
-                    ensureBluetoothAndRun { hidManager.connectToHost(device) }
-                }
-            }
-            pairedDevicesContainer.addView(btn, marginParams(4))
-        }
+        pairedHosts.clear()
+        pairedHosts.addAll(list)
     }
 
     @SuppressLint("MissingPermission")
@@ -377,22 +291,6 @@ class MainActivity : AppCompatActivity() {
         }
         discoverableLauncher.launch(intent)
     }
-
-    private fun marginParams(topDp: Int): LinearLayout.LayoutParams {
-        return LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(topDp) }
-    }
-
-    private fun weightParams(weight: Float, leftDp: Int = 0, rightDp: Int = 0): LinearLayout.LayoutParams {
-        return LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
-            leftMargin = dp(leftDp)
-            rightMargin = dp(rightDp)
-        }
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun ensureBluetoothAndRun(onReady: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -417,7 +315,7 @@ class MainActivity : AppCompatActivity() {
         val manager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = manager?.adapter
         if (adapter == null) {
-            statusText.text = "Status: Bluetooth unsupported"
+            statusMessage = "Bluetooth unsupported on this device"
             return
         }
         if (!adapter.isEnabled) {
@@ -428,28 +326,1331 @@ class MainActivity : AppCompatActivity() {
         onReady()
     }
 
-    private fun appendLog(line: String) {
-        if (logLines.size >= 18) logLines.removeFirst()
-        logLines.addLast(line)
-        logText.text = "Logs:\n" + logLines.joinToString("\n")
-    }
-
-    override fun onDestroy() {
-        hidManager.release()
-        super.onDestroy()
-    }
-
-    companion object {
-        private const val MOD_CTRL = 0x01
-        private const val MOD_ALT = 0x04
+    private fun addLog(entry: String) {
+        if (logs.size >= 24) logs.removeAt(0)
+        logs.add(entry)
     }
 }
+
+// --- Main Composable UI ---
+
+private const val MOD_CTRL = 0x01
+private const val MOD_SHIFT = 0x02
+private const val MOD_ALT = 0x04
+
+@Composable
+private fun MeetDeckApp(
+    statusMessage: String,
+    connectedHostName: String?,
+    isConnected: Boolean,
+    pairedHosts: List<PairedHostItem>,
+    logs: List<String>,
+    onConnectHost: (BluetoothDevice) -> Unit,
+    onDisconnect: () -> Unit,
+    onMakeDiscoverable: () -> Unit,
+    onRefresh: () -> Unit,
+    onSendShortcut: (Int, Int) -> Unit,
+    onSendChar: (Char) -> Unit,
+    onSendBackspace: () -> Unit,
+    onMouseMove: (Int, Int) -> Unit,
+    onMouseClick: (Boolean) -> Unit,
+    onMouseScroll: (Int) -> Unit
+) {
+    val view = LocalView.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    // Local visual indicators for Google Meet toggle states
+    var micMuted by remember { mutableStateOf(false) }
+    var camOff by remember { mutableStateOf(false) }
+    var handRaised by remember { mutableStateOf(false) }
+    var captionsOn by remember { mutableStateOf(false) }
+    var chatOpen by remember { mutableStateOf(false) }
+
+    var showConnectionSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
+
+    // Live typing state: leading space sentinel allows unlimited Backspace
+    var liveInput by remember { mutableStateOf(TextFieldValue(" ", TextRange(1))) }
+
+    fun haptic() {
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    fun requireConnectionOrRun(action: () -> Unit) {
+        haptic()
+        if (!isConnected) {
+            showConnectionSheet = true
+        } else {
+            action()
+        }
+    }
+
+    fun handleLiveInputChange(incoming: TextFieldValue) {
+        val oldText = liveInput.text
+        val newText = incoming.text
+        if (newText == oldText) {
+            liveInput = incoming.copy(selection = TextRange(oldText.length))
+            return
+        }
+
+        if (!isConnected) {
+            showConnectionSheet = true
+            return
+        }
+
+        var common = 0
+        val minLen = minOf(oldText.length, newText.length)
+        while (common < minLen && oldText[common] == newText[common]) {
+            common++
+        }
+        val deleteCount = oldText.length - common
+        val inserted = newText.substring(common)
+
+        repeat(deleteCount) { onSendBackspace() }
+        for (ch in inserted) {
+            onSendChar(ch)
+        }
+
+        liveInput = when {
+            inserted.contains('\n') || newText.isEmpty() -> {
+                TextFieldValue(" ", TextRange(1))
+            }
+            !newText.startsWith(" ") -> {
+                val fixed = " " + newText.takeLast(24)
+                TextFieldValue(fixed, TextRange(fixed.length))
+            }
+            newText.length > 36 -> {
+                val trimmed = " " + newText.takeLast(20)
+                TextFieldValue(trimmed, TextRange(trimmed.length))
+            }
+            else -> {
+                TextFieldValue(newText, TextRange(newText.length))
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MeetBg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        // --- Top Bar ---
+        TopBar(
+            connectedHostName = connectedHostName,
+            isConnected = isConnected,
+            onOpenConnection = {
+                haptic()
+                onRefresh()
+                showConnectionSheet = true
+            },
+            onOpenMore = {
+                haptic()
+                showMoreSheet = true
+            }
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        if (isLandscape) {
+            // --- Landscape Mode (Classroom Controller Split) ---
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    LandscapeMeetGrid(
+                        micMuted = micMuted,
+                        camOff = camOff,
+                        handRaised = handRaised,
+                        chatOpen = chatOpen,
+                        captionsOn = captionsOn,
+                        onMic = {
+                            requireConnectionOrRun {
+                                micMuted = !micMuted
+                                onSendShortcut(MOD_CTRL, 0x07)
+                            }
+                        },
+                        onCam = {
+                            requireConnectionOrRun {
+                                camOff = !camOff
+                                onSendShortcut(MOD_CTRL, 0x08)
+                            }
+                        },
+                        onHand = {
+                            requireConnectionOrRun {
+                                handRaised = !handRaised
+                                onSendShortcut(MOD_CTRL or MOD_ALT, 0x0B)
+                            }
+                        },
+                        onChat = {
+                            requireConnectionOrRun {
+                                chatOpen = !chatOpen
+                                onSendShortcut(MOD_CTRL or MOD_ALT, 0x06)
+                            }
+                        },
+                        onCaptions = {
+                            requireConnectionOrRun {
+                                captionsOn = !captionsOn
+                                onSendShortcut(0, 0x06)
+                            }
+                        },
+                        onMore = {
+                            haptic()
+                            showMoreSheet = true
+                        }
+                    )
+
+                    QuickKeysStrip(
+                        onEsc = { requireConnectionOrRun { onSendShortcut(0, 0x29) } },
+                        onTab = { requireConnectionOrRun { onSendShortcut(0, 0x2B) } },
+                        onLeft = { requireConnectionOrRun { onSendShortcut(0, 0x50) } },
+                        onUp = { requireConnectionOrRun { onSendShortcut(0, 0x52) } },
+                        onDown = { requireConnectionOrRun { onSendShortcut(0, 0x51) } },
+                        onRight = { requireConnectionOrRun { onSendShortcut(0, 0x4F) } },
+                        onEnter = { requireConnectionOrRun { onSendShortcut(0, 0x28) } }
+                    )
+
+                    LiveTypingBar(
+                        value = liveInput,
+                        isConnected = isConnected,
+                        onValueChange = ::handleLiveInputChange,
+                        onBackspace = { requireConnectionOrRun { onSendBackspace() } },
+                        onEnter = {
+                            requireConnectionOrRun {
+                                onSendShortcut(0, 0x28)
+                                liveInput = TextFieldValue(" ", TextRange(1))
+                            }
+                        }
+                    )
+                }
+
+                TouchpadPanel(
+                    modifier = Modifier
+                        .weight(0.55f)
+                        .fillMaxHeight(),
+                    isConnected = isConnected,
+                    onMove = { dx, dy -> if (isConnected) onMouseMove(dx, dy) },
+                    onLeftClick = { requireConnectionOrRun { onMouseClick(true) } },
+                    onRightClick = { requireConnectionOrRun { onMouseClick(false) } },
+                    onScroll = { delta -> if (isConnected) onMouseScroll(delta) }
+                )
+            }
+        } else {
+            // --- Portrait Mode (One-Handed Google Meet Layout) ---
+            TouchpadPanel(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                isConnected = isConnected,
+                onMove = { dx, dy -> if (isConnected) onMouseMove(dx, dy) },
+                onLeftClick = { requireConnectionOrRun { onMouseClick(true) } },
+                onRightClick = { requireConnectionOrRun { onMouseClick(false) } },
+                onScroll = { delta -> if (isConnected) onMouseScroll(delta) }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            QuickKeysStrip(
+                onEsc = { requireConnectionOrRun { onSendShortcut(0, 0x29) } },
+                onTab = { requireConnectionOrRun { onSendShortcut(0, 0x2B) } },
+                onLeft = { requireConnectionOrRun { onSendShortcut(0, 0x50) } },
+                onUp = { requireConnectionOrRun { onSendShortcut(0, 0x52) } },
+                onDown = { requireConnectionOrRun { onSendShortcut(0, 0x51) } },
+                onRight = { requireConnectionOrRun { onSendShortcut(0, 0x4F) } },
+                onEnter = { requireConnectionOrRun { onSendShortcut(0, 0x28) } }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LiveTypingBar(
+                value = liveInput,
+                isConnected = isConnected,
+                onValueChange = ::handleLiveInputChange,
+                onBackspace = { requireConnectionOrRun { onSendBackspace() } },
+                onEnter = {
+                    requireConnectionOrRun {
+                        onSendShortcut(0, 0x28)
+                        liveInput = TextFieldValue(" ", TextRange(1))
+                    }
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            MeetBottomDock(
+                micMuted = micMuted,
+                camOff = camOff,
+                handRaised = handRaised,
+                chatOpen = chatOpen,
+                captionsOn = captionsOn,
+                onMic = {
+                    requireConnectionOrRun {
+                        micMuted = !micMuted
+                        onSendShortcut(MOD_CTRL, 0x07)
+                    }
+                },
+                onCam = {
+                    requireConnectionOrRun {
+                        camOff = !camOff
+                        onSendShortcut(MOD_CTRL, 0x08)
+                    }
+                },
+                onHand = {
+                    requireConnectionOrRun {
+                        handRaised = !handRaised
+                        onSendShortcut(MOD_CTRL or MOD_ALT, 0x0B)
+                    }
+                },
+                onChat = {
+                    requireConnectionOrRun {
+                        chatOpen = !chatOpen
+                        onSendShortcut(MOD_CTRL or MOD_ALT, 0x06)
+                    }
+                },
+                onCaptions = {
+                    requireConnectionOrRun {
+                        captionsOn = !captionsOn
+                        onSendShortcut(0, 0x06)
+                    }
+                },
+                onMore = {
+                    haptic()
+                    showMoreSheet = true
+                }
+            )
+        }
+    }
+
+    // --- Connection & Paired Devices Sheet ---
+    if (showConnectionSheet) {
+        ConnectionSheet(
+            statusMessage = statusMessage,
+            connectedHostName = connectedHostName,
+            isConnected = isConnected,
+            pairedHosts = pairedHosts,
+            logs = logs,
+            onDismiss = { showConnectionSheet = false },
+            onConnectHost = { dev ->
+                haptic()
+                onConnectHost(dev)
+            },
+            onDisconnect = {
+                haptic()
+                onDisconnect()
+            },
+            onMakeDiscoverable = {
+                haptic()
+                onMakeDiscoverable()
+            },
+            onRefresh = {
+                haptic()
+                onRefresh()
+            }
+        )
+    }
+
+    // --- Extra Meet & Classroom Macros Sheet ---
+    if (showMoreSheet) {
+        MoreActionsSheet(
+            onDismiss = { showMoreSheet = false },
+            onAction = { mod, code ->
+                showMoreSheet = false
+                requireConnectionOrRun { onSendShortcut(mod, code) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TopBar(
+    connectedHostName: String?,
+    isConnected: Boolean,
+    onOpenConnection: () -> Unit,
+    onOpenMore: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "MeetDeck",
+                color = MeetTextPrimary,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Connection Status Pill
+            Surface(
+                onClick = onOpenConnection,
+                shape = CircleShape,
+                color = if (isConnected) Color(0xFF1E3326) else MeetSurfaceElevated,
+                border = BorderStroke(
+                    1.dp,
+                    if (isConnected) MeetGreen.copy(alpha = 0.45f) else MeetBorder
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (isConnected) MeetGreen else MeetAmber)
+                    )
+                    Text(
+                        text = if (isConnected) (connectedHostName ?: "Connected") else "Connect PC",
+                        color = if (isConnected) MeetGreen else MeetTextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        imageVector = if (isConnected) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
+                        contentDescription = "Bluetooth",
+                        tint = if (isConnected) MeetGreen else MeetTextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = onOpenMore,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MeetSurfaceElevated)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "More controls",
+                    tint = MeetTextPrimary,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TouchpadPanel(
+    modifier: Modifier = Modifier,
+    isConnected: Boolean,
+    onMove: (Int, Int) -> Unit,
+    onLeftClick: () -> Unit,
+    onRightClick: () -> Unit,
+    onScroll: (Int) -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = MeetSurface,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.65f))
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Main trackpad area + slim right-edge scroll strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            awaitEachPointer {
+                                awaitFirstDown(requireUnconsumed = false)
+                                val downTime = System.currentTimeMillis()
+                                var maxPointers = 1
+                                var totalMove = 0f
+                                var accX = 0f
+                                var accY = 0f
+                                var scrollAcc = 0f
+
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.size > maxPointers) maxPointers = pressed.size
+                                    if (pressed.isEmpty()) break
+
+                                    if (pressed.size == 1 && maxPointers == 1) {
+                                        val delta = pressed[0].positionChange()
+                                        val dist = hypot(delta.x, delta.y)
+                                        totalMove += dist
+                                        if (dist > 0f) {
+                                            val gain = when {
+                                                dist > 20f -> 2.3f
+                                                dist > 7f -> 1.6f
+                                                else -> 1.15f
+                                            }
+                                            accX += delta.x * gain
+                                            accY += delta.y * gain
+                                            val sx = accX.toInt()
+                                            val sy = accY.toInt()
+                                            if (sx != 0 || sy != 0) {
+                                                accX -= sx
+                                                accY -= sy
+                                                onMove(sx, sy)
+                                            }
+                                            pressed[0].consume()
+                                        }
+                                    } else if (pressed.size >= 2) {
+                                        val avgDy = pressed.map { it.positionChange().y }.average().toFloat()
+                                        val avgDx = pressed.map { it.positionChange().x }.average().toFloat()
+                                        totalMove += hypot(avgDx, avgDy)
+                                        scrollAcc += avgDy
+                                        val steps = (scrollAcc / 26f).toInt()
+                                        if (steps != 0) {
+                                            scrollAcc -= steps * 26f
+                                            onScroll(-steps)
+                                        }
+                                        pressed.forEach { it.consume() }
+                                    }
+                                }
+
+                                val elapsed = System.currentTimeMillis() - downTime
+                                if (totalMove < 14f && elapsed < 250L) {
+                                    if (maxPointers >= 2) onRightClick() else onLeftClick()
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (isConnected) "Touchpad" else "Tap Connect PC above",
+                            color = MeetTextSecondary.copy(alpha = 0.55f),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (isConnected) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = "Tap to click • Two fingers to scroll or right-click",
+                                color = MeetTextSecondary.copy(alpha = 0.35f),
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+
+                // Right-edge 1-finger scroll strip
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .fillMaxHeight()
+                        .background(MeetSurfaceElevated.copy(alpha = 0.55f))
+                        .pointerInput(Unit) {
+                            awaitEachPointer {
+                                awaitFirstDown(requireUnconsumed = false)
+                                var scrollAcc = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val active = event.changes.firstOrNull { it.pressed } ?: break
+                                    val dy = active.positionChange().y
+                                    if (dy != 0f) {
+                                        scrollAcc += dy
+                                        val steps = (scrollAcc / 22f).toInt()
+                                        if (steps != 0) {
+                                            scrollAcc -= steps * 22f
+                                            onScroll(-steps)
+                                        }
+                                        active.consume()
+                                    }
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        repeat(5) {
+                            Box(
+                                modifier = Modifier
+                                    .width(12.dp)
+                                    .height(2.dp)
+                                    .clip(CircleShape)
+                                    .background(MeetTextSecondary.copy(alpha = 0.35f))
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MeetBorder.copy(alpha = 0.5f), thickness = 1.dp)
+
+            // Integrated Left / Right Click paddles
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onLeftClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Left Click",
+                        color = MeetTextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(MeetBorder.copy(alpha = 0.5f))
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onRightClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Right Click",
+                        color = MeetTextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickKeysStrip(
+    onEsc: () -> Unit,
+    onTab: () -> Unit,
+    onLeft: () -> Unit,
+    onUp: () -> Unit,
+    onDown: () -> Unit,
+    onRight: () -> Unit,
+    onEnter: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        KeyChip(label = "Esc", onClick = onEsc)
+        KeyChip(label = "Tab", onClick = onTab)
+        KeyIconChip(icon = Icons.Rounded.ArrowBack, desc = "Left", onClick = onLeft)
+        KeyIconChip(icon = Icons.Rounded.ArrowUpward, desc = "Up", onClick = onUp)
+        KeyIconChip(icon = Icons.Rounded.ArrowDownward, desc = "Down", onClick = onDown)
+        KeyIconChip(icon = Icons.Rounded.ArrowForward, desc = "Right", onClick = onRight)
+        KeyChip(label = "Enter", onClick = onEnter)
+    }
+}
+
+@Composable
+private fun KeyChip(label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = MeetSurfaceElevated,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.6f))
+    ) {
+        Text(
+            text = label,
+            color = MeetTextPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+        )
+    }
+}
+
+@Composable
+private fun KeyIconChip(icon: ImageVector, desc: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = MeetSurfaceElevated,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.6f))
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = desc,
+                tint = MeetTextPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveTypingBar(
+    value: TextFieldValue,
+    isConnected: Boolean,
+    onValueChange: (TextFieldValue) -> Unit,
+    onBackspace: () -> Unit,
+    onEnter: () -> Unit
+) {
+    val visibleText = value.text.removePrefix(" ")
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CircleShape,
+        color = MeetSurfaceElevated,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.7f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Keyboard,
+                contentDescription = "Live keyboard",
+                tint = if (isConnected) MeetBlue else MeetTextSecondary,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (visibleText.isEmpty()) {
+                    Text(
+                        text = if (isConnected) "Type live to laptop..." else "Connect PC to type live",
+                        color = MeetTextSecondary,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = false,
+                    maxLines = 1,
+                    cursorBrush = SolidColor(MeetBlue),
+                    textStyle = TextStyle(
+                        color = MeetTextPrimary,
+                        fontSize = 14.sp
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Default
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            IconButton(
+                onClick = onBackspace,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Backspace,
+                    contentDescription = "Backspace",
+                    tint = MeetTextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = onEnter,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardReturn,
+                    contentDescription = "Enter",
+                    tint = MeetBlue,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeetBottomDock(
+    micMuted: Boolean,
+    camOff: Boolean,
+    handRaised: Boolean,
+    chatOpen: Boolean,
+    captionsOn: Boolean,
+    onMic: () -> Unit,
+    onCam: () -> Unit,
+    onHand: () -> Unit,
+    onChat: () -> Unit,
+    onCaptions: () -> Unit,
+    onMore: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MeetSurface,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MeetCircleControl(
+                icon = if (micMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                label = "Mic",
+                active = micMuted,
+                activeContainer = MeetRed,
+                activeContent = Color.White,
+                onClick = onMic
+            )
+            MeetCircleControl(
+                icon = if (camOff) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam,
+                label = "Cam",
+                active = camOff,
+                activeContainer = MeetRed,
+                activeContent = Color.White,
+                onClick = onCam
+            )
+            MeetCircleControl(
+                icon = Icons.Rounded.PanTool,
+                label = "Hand",
+                active = handRaised,
+                activeContainer = MeetAmber,
+                activeContent = MeetAmberDark,
+                onClick = onHand
+            )
+            MeetCircleControl(
+                icon = Icons.Rounded.ChatBubbleOutline,
+                label = "Chat",
+                active = chatOpen,
+                activeContainer = MeetBlue,
+                activeContent = MeetBlueDark,
+                onClick = onChat
+            )
+            MeetCircleControl(
+                icon = Icons.Rounded.ClosedCaption,
+                label = "CC",
+                active = captionsOn,
+                activeContainer = MeetBlue,
+                activeContent = MeetBlueDark,
+                onClick = onCaptions
+            )
+            MeetCircleControl(
+                icon = Icons.Rounded.MoreVert,
+                label = "More",
+                active = false,
+                activeContainer = MeetPill,
+                activeContent = MeetTextPrimary,
+                onClick = onMore
+            )
+        }
+    }
+}
+
+@Composable
+private fun LandscapeMeetGrid(
+    micMuted: Boolean,
+    camOff: Boolean,
+    handRaised: Boolean,
+    chatOpen: Boolean,
+    captionsOn: Boolean,
+    onMic: () -> Unit,
+    onCam: () -> Unit,
+    onHand: () -> Unit,
+    onChat: () -> Unit,
+    onCaptions: () -> Unit,
+    onMore: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MeetSurface,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                MeetCircleControl(
+                    icon = if (micMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                    label = "Mic",
+                    active = micMuted,
+                    activeContainer = MeetRed,
+                    activeContent = Color.White,
+                    buttonSize = 52.dp,
+                    onClick = onMic
+                )
+                MeetCircleControl(
+                    icon = if (camOff) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam,
+                    label = "Cam",
+                    active = camOff,
+                    activeContainer = MeetRed,
+                    activeContent = Color.White,
+                    buttonSize = 52.dp,
+                    onClick = onCam
+                )
+                MeetCircleControl(
+                    icon = Icons.Rounded.PanTool,
+                    label = "Hand",
+                    active = handRaised,
+                    activeContainer = MeetAmber,
+                    activeContent = MeetAmberDark,
+                    buttonSize = 52.dp,
+                    onClick = onHand
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                MeetCircleControl(
+                    icon = Icons.Rounded.ChatBubbleOutline,
+                    label = "Chat",
+                    active = chatOpen,
+                    activeContainer = MeetBlue,
+                    activeContent = MeetBlueDark,
+                    buttonSize = 52.dp,
+                    onClick = onChat
+                )
+                MeetCircleControl(
+                    icon = Icons.Rounded.ClosedCaption,
+                    label = "CC",
+                    active = captionsOn,
+                    activeContainer = MeetBlue,
+                    activeContent = MeetBlueDark,
+                    buttonSize = 52.dp,
+                    onClick = onCaptions
+                )
+                MeetCircleControl(
+                    icon = Icons.Rounded.MoreVert,
+                    label = "More",
+                    active = false,
+                    activeContainer = MeetPill,
+                    activeContent = MeetTextPrimary,
+                    buttonSize = 52.dp,
+                    onClick = onMore
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeetCircleControl(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    activeContainer: Color,
+    activeContent: Color,
+    buttonSize: Dp = 48.dp,
+    onClick: () -> Unit
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (active) activeContainer else MeetPill,
+        label = "btnBg"
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (active) activeContent else MeetTextPrimary,
+        label = "btnIcon"
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = bgColor,
+            modifier = Modifier.size(buttonSize)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = iconColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+        Text(
+            text = label,
+            color = if (active) MeetTextPrimary else MeetTextSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun ConnectionSheet(
+    statusMessage: String,
+    connectedHostName: String?,
+    isConnected: Boolean,
+    pairedHosts: List<PairedHostItem>,
+    logs: List<String>,
+    onDismiss: () -> Unit,
+    onConnectHost: (BluetoothDevice) -> Unit,
+    onDisconnect: () -> Unit,
+    onMakeDiscoverable: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showLogs by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MeetSurface,
+        contentColor = MeetTextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Bluetooth Connection",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MeetTextPrimary
+                    )
+                    Text(
+                        text = statusMessage,
+                        fontSize = 12.sp,
+                        color = if (isConnected) MeetGreen else MeetTextSecondary
+                    )
+                }
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh",
+                        tint = MeetBlue
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onMakeDiscoverable,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MeetBlue,
+                        contentColor = MeetBlueDark
+                    ),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BluetoothSearching,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Pair New PC", fontWeight = FontWeight.SemiBold)
+                }
+
+                if (isConnected) {
+                    OutlinedButton(
+                        onClick = onDisconnect,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MeetRed.copy(alpha = 0.7f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MeetRed)
+                    ) {
+                        Text("Disconnect")
+                    }
+                }
+            }
+
+            Text(
+                text = "Paired Devices",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MeetTextSecondary
+            )
+
+            if (pairedHosts.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MeetSurfaceElevated,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No paired laptops found. Tap Pair New PC above, then add this phone from Windows Bluetooth settings.",
+                        color = MeetTextSecondary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else {
+                pairedHosts.forEach { host ->
+                    val isThisConnected = isConnected && connectedHostName == host.name
+                    Surface(
+                        onClick = { onConnectHost(host.device) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isThisConnected) Color(0xFF1E3326) else MeetSurfaceElevated,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isThisConnected) MeetGreen.copy(alpha = 0.5f) else MeetBorder.copy(alpha = 0.5f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = host.name,
+                                    color = MeetTextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = host.address,
+                                    color = MeetTextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Text(
+                                text = if (isThisConnected) "Connected" else "Connect",
+                                color = if (isThisConnected) MeetGreen else MeetBlue,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = if (showLogs) "Hide diagnostics" else "Show diagnostics",
+                color = MeetTextSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .clickable { showLogs = !showLogs }
+                    .padding(vertical = 4.dp)
+            )
+
+            if (showLogs) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0E0E10))
+                        .border(1.dp, MeetBorder.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = if (logs.isEmpty()) "No events yet." else logs.joinToString("\n"),
+                        color = MeetGreen,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreActionsSheet(
+    onDismiss: () -> Unit,
+    onAction: (modifier: Int, hidCode: Int) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MeetSurface,
+        contentColor = MeetTextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Classroom & Meet Shortcuts",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MeetTextPrimary
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MacroTile(
+                    icon = Icons.Rounded.People,
+                    title = "People",
+                    subtitle = "Ctrl+Alt+P",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onAction(MOD_CTRL or MOD_ALT, 0x13) }
+                )
+                MacroTile(
+                    icon = Icons.Rounded.HelpOutline,
+                    title = "Meet Keys",
+                    subtitle = "Ctrl+/",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onAction(MOD_CTRL, 0x38) }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MacroTile(
+                    icon = Icons.Rounded.ArrowBack,
+                    title = "Prev Slide",
+                    subtitle = "Left Arrow",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onAction(0, 0x50) }
+                )
+                MacroTile(
+                    icon = Icons.Rounded.ArrowForward,
+                    title = "Next Slide",
+                    subtitle = "Right Arrow",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onAction(0, 0x4F) }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MacroTile(
+                    icon = Icons.Rounded.Slideshow,
+                    title = "Present",
+                    subtitle = "F5",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onAction(0, 0x3E) }
+                )
+                MacroTile(
+                    icon = Icons.Rounded.SwapHoriz,
+                    title = "Switch Tab",
+                    subtitle = "Ctrl+Tab",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onAction(MOD_CTRL, 0x2B) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MacroTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MeetSurfaceElevated,
+        border = BorderStroke(1.dp, MeetBorder.copy(alpha = 0.55f)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = MeetBlue,
+                modifier = Modifier.size(20.dp)
+            )
+            Column {
+                Text(
+                    text = title,
+                    color = MeetTextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = subtitle,
+                    color = MeetTextSecondary,
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+// --- Bluetooth HID Engine with Queued Physical Key Timing ---
 
 @SuppressLint("MissingPermission")
 class MeetDeckHidManager(
     private val context: Context,
     private val onStateChanged: (status: String, connectedDeviceName: String?, isConnected: Boolean, logEntry: String) -> Unit
 ) {
+    private data class HidStep(
+        val reportId: Int,
+        val payload: ByteArray,
+        val delayAfterMs: Long
+    )
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { command -> mainHandler.post(command) }
 
@@ -464,11 +1665,14 @@ class MeetDeckHidManager(
     private val lastKeyboardReport = ByteArray(8)
     private val lastMouseReport = ByteArray(4)
 
+    private val reportQueue = ArrayDeque<HidStep>()
+    private var isDrainingQueue = false
+
     private val profileListener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
             if (profile == BluetoothProfile.HID_DEVICE) {
                 hidDevice = proxy as BluetoothHidDevice
-                postState("HID service ready — registering...", null, false, "HID_DEVICE proxy connected.")
+                postState("Registering HID...", null, false, "HID_DEVICE proxy ready.")
                 registerFresh()
             }
         }
@@ -478,6 +1682,7 @@ class MeetDeckHidManager(
                 isRegistered = false
                 connectedHost = null
                 hidDevice = null
+                clearQueue()
                 postState("HID service disconnected", null, false, "HID_DEVICE proxy disconnected.")
             }
         }
@@ -488,7 +1693,8 @@ class MeetDeckHidManager(
             isRegistered = registered
             if (!registered) {
                 connectedHost = null
-                postState("HID not registered — close other remote apps & tap Refresh", null, false, "onAppStatusChanged: registered=false")
+                clearQueue()
+                postState("HID unregistered — tap Refresh", null, false, "onAppStatusChanged: registered=false")
                 return
             }
 
@@ -498,7 +1704,7 @@ class MeetDeckHidManager(
                 pendingConnectDevice = null
                 val ok = hidDevice?.connect(pending) == true
                 postState(
-                    if (ok) "Connecting to ${pending.name ?: pending.address}..." else "Registered — tap your laptop below",
+                    if (ok) "Connecting to ${pending.name ?: pending.address}..." else "Ready to connect",
                     null,
                     false,
                     "Auto-connect(${pending.name ?: pending.address})=$ok"
@@ -507,10 +1713,10 @@ class MeetDeckHidManager(
             }
 
             postState(
-                if (connectedHost != null) "Connected — Ready!" else "Registered — tap your laptop below",
+                if (connectedHost != null) "Connected" else "Ready — tap a laptop to connect",
                 connectedHost?.name ?: connectedHost?.address,
                 connectedHost != null,
-                "Registered OK. Host=${connectedHost?.name ?: "None"}"
+                "HID registered. Host=${connectedHost?.name ?: "None"}"
             )
         }
 
@@ -519,23 +1725,24 @@ class MeetDeckHidManager(
                 BluetoothProfile.STATE_CONNECTED -> {
                     connectedHost = device
                     postState(
-                        "Connected — Ready!",
+                        "Connected",
                         device?.name ?: device?.address,
                         true,
-                        "CONNECTED to ${device?.name ?: device?.address}"
+                        "CONNECTED: ${device?.name ?: device?.address}"
                     )
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     if (connectedHost?.address == device?.address) connectedHost = null
+                    clearQueue()
                     postState(
-                        if (isRegistered) "Disconnected — tap your laptop to reconnect" else "Unregistered",
+                        if (isRegistered) "Disconnected" else "Unregistered",
                         connectedHost?.name ?: connectedHost?.address,
                         connectedHost != null,
-                        "Disconnected from ${device?.name ?: device?.address}"
+                        "DISCONNECTED: ${device?.name ?: device?.address}"
                     )
                 }
                 BluetoothProfile.STATE_CONNECTING -> {
-                    postState("Connecting to ${device?.name ?: "PC"}...", device?.name, false, "Connecting...")
+                    postState("Connecting...", device?.name, false, "Connecting to ${device?.name}...")
                 }
                 BluetoothProfile.STATE_DISCONNECTING -> {
                     postState("Disconnecting...", device?.name, false, "Disconnecting...")
@@ -561,7 +1768,8 @@ class MeetDeckHidManager(
 
         override fun onVirtualCableUnplug(device: BluetoothDevice?) {
             if (connectedHost?.address == device?.address) connectedHost = null
-            postState("Host unplugged — re-pair if needed", null, false, "Virtual cable unplug from ${device?.address}")
+            clearQueue()
+            postState("Host unpaired", null, false, "Virtual cable unplug from ${device?.address}")
         }
     }
 
@@ -587,17 +1795,11 @@ class MeetDeckHidManager(
         )
         val ok = proxy.registerApp(sdp, null, null, mainExecutor, hidCallback)
         if (!ok) {
-            // Clear any stale registration and retry once
             runCatching { proxy.unregisterApp() }
             val retryOk = proxy.registerApp(sdp, null, null, mainExecutor, hidCallback)
             if (!retryOk) {
                 isRegistered = false
-                postState(
-                    "HID slot busy — force-stop other remote apps",
-                    null,
-                    false,
-                    "registerApp failed twice (another app holds HID)."
-                )
+                postState("HID slot busy — close other remote apps", null, false, "registerApp failed.")
             }
         }
     }
@@ -608,10 +1810,10 @@ class MeetDeckHidManager(
         val now = connectedHost?.address
         if (now != null && now != prev) {
             postState(
-                "Connected — Ready!",
+                "Connected",
                 connectedHost?.name ?: connectedHost?.address,
                 true,
-                "Synced active host: ${connectedHost?.name ?: now}"
+                "Synced host: ${connectedHost?.name ?: now}"
             )
         }
     }
@@ -632,52 +1834,80 @@ class MeetDeckHidManager(
 
     fun connectToHost(device: BluetoothDevice) {
         val proxy = hidDevice ?: run {
-            postState("HID starting... tap again in 2s", null, false, "Proxy null on connect.")
             initialize()
             return
         }
         if (!isRegistered) {
             pendingConnectDevice = device
             registerFresh()
-            postState("Registering then connecting...", null, false, "Queued connect for ${device.name ?: device.address}")
             return
         }
         if (proxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED) {
             connectedHost = device
-            postState("Connected — Ready!", device.name ?: device.address, true, "Already connected to ${device.name}")
+            postState("Connected", device.name ?: device.address, true, "Already connected.")
             return
         }
         val started = proxy.connect(device)
         postState(
-            if (started) "Connecting to ${device.name ?: device.address}..." else "Windows rejected HID — remove phone in Windows & re-pair",
+            if (started) "Connecting to ${device.name ?: device.address}..." else "Connect rejected — re-pair PC",
             connectedHost?.name ?: connectedHost?.address,
             connectedHost != null,
             "connect(${device.name ?: device.address})=$started"
         )
     }
 
-    fun sendKeyCombo(modifier: Int, hidCode: Int) {
-        val proxy = hidDevice ?: return
+    fun disconnectActiveHost() {
         val host = connectedHost ?: return
-        val press = byteArrayOf(modifier.toByte(), 0x00, hidCode.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00)
-        val release = byteArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
-        press.copyInto(lastKeyboardReport)
-        proxy.sendReport(host, KEYBOARD_REPORT_ID, press)
-        mainHandler.postDelayed({
-            release.copyInto(lastKeyboardReport)
-            proxy.sendReport(host, KEYBOARD_REPORT_ID, release)
-        }, 35L)
+        runCatching { hidDevice?.disconnect(host) }
     }
 
-    fun sendText(text: String) {
-        var delayMs = 0L
-        for (ch in text) {
-            val pair = charToHid(ch) ?: continue
-            val mod = pair.first
-            val code = pair.second
-            mainHandler.postDelayed({ sendKeyCombo(mod, code) }, delayMs)
-            delayMs += 55L
+    // Staggered modifier sequence fixes 3-key Windows shortcuts like Ctrl+Alt+H and Ctrl+Alt+C
+    fun enqueueShortcut(modifier: Int, hidCode: Int) {
+        val steps = mutableListOf<HidStep>()
+        val hasCtrl = (modifier and MOD_CTRL) != 0
+        val hasAlt = (modifier and MOD_ALT) != 0
+        val multiModifier = Integer.bitCount(modifier) >= 2
+
+        if (multiModifier) {
+            if (hasCtrl) {
+                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 20L)
+            }
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 25L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 75L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 20L)
+            if (hasCtrl && hasAlt) {
+                steps += HidStep(KEYBOARD_REPORT_ID, kbReport(MOD_CTRL, 0), 15L)
+            }
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 20L)
+        } else if (modifier != 0) {
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 16L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, hidCode), 45L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(modifier, 0), 14L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 16L)
+        } else {
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, hidCode), 18L)
+            steps += HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 14L)
         }
+
+        enqueueSteps(steps)
+    }
+
+    fun enqueueKey(modifier: Int, hidCode: Int) {
+        if (modifier == 0) {
+            enqueueSteps(
+                listOf(
+                    HidStep(KEYBOARD_REPORT_ID, kbReport(0, hidCode), 16L),
+                    HidStep(KEYBOARD_REPORT_ID, kbReport(0, 0), 12L)
+                )
+            )
+        } else {
+            enqueueShortcut(modifier, hidCode)
+        }
+    }
+
+    fun enqueueChar(ch: Char) {
+        val mapped = charToHid(ch) ?: return
+        enqueueKey(mapped.first, mapped.second)
     }
 
     fun sendMouseMove(dx: Int, dy: Int) {
@@ -704,7 +1934,7 @@ class MeetDeckHidManager(
         mainHandler.postDelayed({
             up.copyInto(lastMouseReport)
             proxy.sendReport(host, MOUSE_REPORT_ID, up)
-        }, 35L)
+        }, 30L)
     }
 
     fun sendScroll(amount: Int) {
@@ -716,6 +1946,7 @@ class MeetDeckHidManager(
     }
 
     fun release() {
+        clearQueue()
         runCatching { if (isRegistered) hidDevice?.unregisterApp() }
         hidDevice?.let { proxy ->
             runCatching { bluetoothAdapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy) }
@@ -725,29 +1956,85 @@ class MeetDeckHidManager(
         isRegistered = false
     }
 
+    private fun kbReport(modifier: Int, hidCode: Int): ByteArray {
+        return byteArrayOf(modifier.toByte(), 0x00, hidCode.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00)
+    }
+
+    private fun enqueueSteps(steps: List<HidStep>) {
+        mainHandler.post {
+            if (connectedHost == null || hidDevice == null) return@post
+            reportQueue.addAll(steps)
+            if (!isDrainingQueue) {
+                isDrainingQueue = true
+                drainQueue()
+            }
+        }
+    }
+
+    private fun drainQueue() {
+        val step = reportQueue.removeFirstOrNull()
+        val proxy = hidDevice
+        val host = connectedHost
+        if (step == null || proxy == null || host == null) {
+            reportQueue.clear()
+            isDrainingQueue = false
+            return
+        }
+        if (step.reportId == KEYBOARD_REPORT_ID) {
+            step.payload.copyInto(lastKeyboardReport)
+        }
+        proxy.sendReport(host, step.reportId, step.payload)
+        mainHandler.postDelayed({ drainQueue() }, step.delayAfterMs)
+    }
+
+    private fun clearQueue() {
+        mainHandler.post {
+            reportQueue.clear()
+            isDrainingQueue = false
+        }
+    }
+
     private fun charToHid(c: Char): Pair<Int, Int>? {
-        val shift = 0x02
         return when (c) {
             in 'a'..'z' -> 0 to (0x04 + (c - 'a'))
-            in 'A'..'Z' -> shift to (0x04 + (c - 'A'))
+            in 'A'..'Z' -> MOD_SHIFT to (0x04 + (c - 'A'))
             in '1'..'9' -> 0 to (0x1E + (c - '1'))
             '0' -> 0 to 0x27
-            ' ' -> 0 to 0x2C
             '\n' -> 0 to 0x28
-            '.' -> 0 to 0x37
-            ',' -> 0 to 0x36
-            '?' -> shift to 0x38
-            '/' -> 0 to 0x38
-            '!' -> shift to 0x1E
-            '@' -> shift to 0x1F
+            '\t' -> 0 to 0x2B
+            ' ' -> 0 to 0x2C
             '-' -> 0 to 0x2D
-            '_' -> shift to 0x2D
-            ':' -> shift to 0x33
+            '_' -> MOD_SHIFT to 0x2D
+            '=' -> 0 to 0x2E
+            '+' -> MOD_SHIFT to 0x2E
+            '[' -> 0 to 0x2F
+            '{' -> MOD_SHIFT to 0x2F
+            ']' -> 0 to 0x30
+            '}' -> MOD_SHIFT to 0x30
+            '\\' -> 0 to 0x31
+            '|' -> MOD_SHIFT to 0x31
             ';' -> 0 to 0x33
+            ':' -> MOD_SHIFT to 0x33
             '\'' -> 0 to 0x34
-            '"' -> shift to 0x34
-            '(' -> shift to 0x26
-            ')' -> shift to 0x27
+            '"' -> MOD_SHIFT to 0x34
+            '`' -> 0 to 0x35
+            '~' -> MOD_SHIFT to 0x35
+            ',' -> 0 to 0x36
+            '<' -> MOD_SHIFT to 0x36
+            '.' -> 0 to 0x37
+            '>' -> MOD_SHIFT to 0x37
+            '/' -> 0 to 0x38
+            '?' -> MOD_SHIFT to 0x38
+            '!' -> MOD_SHIFT to 0x1E
+            '@' -> MOD_SHIFT to 0x1F
+            '#' -> MOD_SHIFT to 0x20
+            '$' -> MOD_SHIFT to 0x21
+            '%' -> MOD_SHIFT to 0x22
+            '^' -> MOD_SHIFT to 0x23
+            '&' -> MOD_SHIFT to 0x24
+            '*' -> MOD_SHIFT to 0x25
+            '(' -> MOD_SHIFT to 0x26
+            ')' -> MOD_SHIFT to 0x27
             else -> null
         }
     }
